@@ -7,7 +7,9 @@ import type { Manifest, Nonce } from '../journal/Journal.js';
 // PR1 tests exclusively against FakeRuntime (below); PR2 adds the real
 // herdr-backed implementation.
 
-export type AgentKind = 'claude' | 'codex';
+import type { AgentKindConfig } from '../config/types.js';
+
+export type AgentKind = AgentKindConfig;
 export type AgentState = 'unknown' | 'working' | 'blocked' | 'idle' | 'done';
 
 export interface AgentHandle {

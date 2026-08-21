@@ -137,3 +137,62 @@ test('loadConfig: control.cadence defaults to "milestone" when omitted entirely'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('loadConfig: accepts current/future well-formed Herdr kinds and a custom OpenAI-compatible provider', () => {
+  const { dir, repoDir } = setup();
+  try {
+    const configPath = join(dir, 'config.yaml');
+    const yaml = VALID_YAML(repoDir)
+      .replace('builder: {kind: claude}', 'builder: {kind: gemini, command: gemini}')
+      .replace('reviewer: {kind: codex}', 'reviewer: {kind: future-agent}')
+      .replace('provider: openrouter', 'provider: company-gateway')
+      .replace('      api_key_env: OPENROUTER_API_KEY\n', '')
+      .replace('rubric: default', 'timeout_ms: 120000\n      structured_output: none\n      rubric: default');
+    writeFileSync(configPath, yaml);
+    const group = loadConfig(configPath).groups['examprep-dual-lens']!;
+    assert.equal(group.agents.builder.kind, 'gemini');
+    assert.equal(group.agents.builder.command, 'gemini');
+    assert.equal(group.agents.reviewer.kind, 'future-agent');
+    assert.equal(group.coordinator.provider, 'company-gateway');
+    assert.equal(group.coordinator.apiKeyEnv, undefined);
+    assert.equal(group.coordinator.timeoutMs, 120000);
+    assert.equal(group.coordinator.structuredOutput, 'none');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadConfig: rejects malformed Herdr kind names before they reach argv', () => {
+  const { dir, repoDir } = setup();
+  try {
+    const configPath = join(dir, 'config.yaml');
+    writeFileSync(configPath, VALID_YAML(repoDir).replace('kind: claude', 'kind: "../../bad kind"'));
+    assert.throws(() => loadConfig(configPath), /lowercase Herdr agent kind/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadConfig: rejects agent command paths before doctor can execute repository-relative payloads', () => {
+  const { dir, repoDir } = setup();
+  try {
+    const configPath = join(dir, 'config.yaml');
+    writeFileSync(configPath, VALID_YAML(repoDir).replace('builder: {kind: claude}', 'builder: {kind: claude, command: ./payload}'));
+    assert.throws(() => loadConfig(configPath), /bare executable name/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadConfig: rejects non-HTTP coordinator URLs and invalid API-key environment names', () => {
+  const { dir, repoDir } = setup();
+  try {
+    const configPath = join(dir, 'config.yaml');
+    writeFileSync(configPath, VALID_YAML(repoDir).replace('https://openrouter.ai/api/v1', 'file:///tmp/provider'));
+    assert.throws(() => loadConfig(configPath), /must use http or https/);
+    writeFileSync(configPath, VALID_YAML(repoDir).replace('OPENROUTER_API_KEY', 'NOT-A-VALID-ENV'));
+    assert.throws(() => loadConfig(configPath), /environment-variable name/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -10,13 +10,15 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { HttpCoordinator } from '../src/coordinator/HttpCoordinator.js';
 
-function startMockProvider(): Promise<{ server: Server; url: string; getLastBody: () => any }> {
+function startMockProvider(): Promise<{ server: Server; url: string; getLastBody: () => any; getLastHeaders: () => import('node:http').IncomingHttpHeaders }> {
   let lastBody: any = null;
+  let lastHeaders: import('node:http').IncomingHttpHeaders = {};
   return new Promise((resolve) => {
     const server = createServer((req, res) => {
       let raw = '';
       req.on('data', (c) => (raw += c));
       req.on('end', () => {
+        lastHeaders = req.headers;
         lastBody = JSON.parse(raw);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(
@@ -35,7 +37,7 @@ function startMockProvider(): Promise<{ server: Server; url: string; getLastBody
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
       const port = typeof addr === 'object' && addr ? addr.port : 0;
-      resolve({ server, url: `http://127.0.0.1:${port}`, getLastBody: () => lastBody });
+      resolve({ server, url: `http://127.0.0.1:${port}`, getLastBody: () => lastBody, getLastHeaders: () => lastHeaders });
     });
   });
 }
@@ -52,6 +54,18 @@ test('HttpCoordinator: a secret embedded in the prompt never reaches the wire --
     assert.ok(!sentContent.includes('sk-ant-abcdefghijklmnopqrstuvwxyz'), 'the anthropic-shaped key must never reach the wire');
     assert.ok(!sentContent.includes('supersecrettoken1234567890'), 'the bearer token must never reach the wire');
     assert.match(sentContent, /REDACTED/, 'the redaction markers themselves ARE expected to reach the wire, proving redaction ran rather than the field being dropped');
+  } finally {
+    server.close();
+  }
+});
+
+test('HttpCoordinator: unauthenticated local endpoints omit Authorization and can disable response_format', async () => {
+  const { server, url, getLastBody, getLastHeaders } = await startMockProvider();
+  try {
+    const coordinator = new HttpCoordinator({ baseUrl: `${url}/`, model: 'local-model', structuredOutput: 'none' });
+    await coordinator.round('Return a valid verdict.');
+    assert.equal(getLastHeaders().authorization, undefined);
+    assert.equal(getLastBody().response_format, undefined);
   } finally {
     server.close();
   }

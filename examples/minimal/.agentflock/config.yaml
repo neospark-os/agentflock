@@ -13,8 +13,10 @@ groups:
     coordinator:
       provider: openrouter
       base_url: https://openrouter.ai/api/v1
-      model: gpt-5.6-luna
+      model: openai/gpt-5.6-luna
       api_key_env: OPENROUTER_API_KEY
+      timeout_ms: 60000
+      structured_output: json_object
       mode: supervised
       rubric: default
     control:

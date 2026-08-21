@@ -24,10 +24,17 @@ const requiredFiles = [
   'LICENSE',
   'SECURITY.md',
   'CONTRIBUTING.md',
+  'CHANGELOG.md',
   'bin/agentflock.js',
   'herdr-plugin.toml',
   'examples/minimal/.agentflock/config.yaml',
   'examples/minimal/.agentflock/stages.yaml',
+  'docs/getting-started.md',
+  'docs/configuration.md',
+  'docs/agents.md',
+  'docs/providers.md',
+  'docs/operations.md',
+  'docs/troubleshooting.md',
   'dist/src/cli/main.js',
   'dist/src/plugin/herdrPlugin.js',
 ];
@@ -42,12 +49,14 @@ const allowedTopLevelFiles = new Set([
   'LICENSE',
   'SECURITY.md',
   'CONTRIBUTING.md',
+  'CHANGELOG.md',
   'herdr-plugin.toml',
 ]);
 const allowedPrefixes = [
   'bin/',
   'dist/src/',
   'examples/minimal/.agentflock/',
+  'docs/',
 ];
 const forbiddenPatterns = [
   { pattern: /(^|\/)(?:test|tests|fixtures)(\/|$)/i, reason: 'tests or fixtures' },

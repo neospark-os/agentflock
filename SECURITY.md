@@ -9,7 +9,7 @@ and the `main` branch only.
 
 Do not publish exploitable details in a public issue. Use GitHub's private
 vulnerability-reporting form at
-`https://github.com/neospark-os/agentflock/security/advisories/new`. If that form
+`https://github.com/neospark-sol/agentflock/security/advisories/new`. If that form
 is unavailable, open a public issue containing no exploit details and ask a
 maintainer to establish a private channel.
 

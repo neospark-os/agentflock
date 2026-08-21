@@ -3,10 +3,41 @@
 // see loadConfig.ts/loadStageManifest.ts, which are the only places
 // anything here is constructed; nothing in this file trusts a config
 // object it didn't itself validate.
-export type AgentKindConfig = 'claude' | 'codex';
-export type CoordinatorProvider = 'openrouter' | 'openai' | 'deepseek' | 'minimax';
+export const HERDR_AGENT_KINDS = [
+  'pi',
+  'claude',
+  'codex',
+  'gemini',
+  'cursor',
+  'devin',
+  'agy',
+  'cline',
+  'omp',
+  'mastracode',
+  'opencode',
+  'copilot',
+  'kimi',
+  'kiro',
+  'droid',
+  'amp',
+  'grok',
+  'hermes',
+  'kilo',
+  'qodercli',
+  'maki',
+] as const;
+// Herdr is the runtime authority. The exported list powers current presets and
+// documentation, while config accepts future Herdr kinds and `doctor` checks
+// them against the installed binary before any group starts.
+export type AgentKindConfig = string;
+
+// Provider names are identifiers, not a transport allowlist. Presets in
+// `init` cover common services, while any OpenAI-compatible endpoint can use
+// its own stable name (for example `ollama`, `lm-studio`, or `company-gateway`).
+export type CoordinatorProvider = string;
 export type CoordinatorModeConfig = 'shadow' | 'supervised' | 'auto';
 export type CadenceConfig = 'milestone' | 'round' | 'turn';
+export type StructuredOutputConfig = 'json_object' | 'none';
 
 export interface VerificationCommandConfig {
   command: string;
@@ -20,12 +51,17 @@ export interface GroupConfig {
   allowDirty: boolean;
   // Resolved to an absolute path at load time, same reasoning as repo.
   stageManifestPath: string;
-  agents: { builder: { kind: AgentKindConfig }; reviewer: { kind: AgentKindConfig } };
+  agents: {
+    builder: { kind: AgentKindConfig; command?: string };
+    reviewer: { kind: AgentKindConfig; command?: string };
+  };
   coordinator: {
     provider: CoordinatorProvider;
     baseUrl: string;
     model: string;
-    apiKeyEnv: string;
+    apiKeyEnv?: string;
+    timeoutMs?: number;
+    structuredOutput?: StructuredOutputConfig;
     mode: CoordinatorModeConfig;
     rubric: string;
   };
