@@ -116,7 +116,11 @@ test('the REAL agent dispatch path (herdr agent start) works when a real agent C
       claudeOnPath = false;
     }
 
-    const agent = await runtime.spawnAgent('claude', {});
+    // Production must never silently replace a missing agent CLI. This
+    // explicit test-only switch exercises the stand-in branch on clean CI
+    // runners while local machines with Claude still exercise the genuine
+    // `herdr agent start` path.
+    const agent = await runtime.spawnAgent('claude', { forceStandInForTesting: !claudeOnPath });
     agentId = agent.agentId;
 
     if (!claudeOnPath) {
