@@ -55,10 +55,43 @@ test('loadConfig: a well-formed config parses into the validated shape, with rep
     assert.equal(group!.agents.builder.kind, 'claude');
     assert.equal(group!.agents.reviewer.kind, 'codex');
     assert.equal(group!.coordinator.mode, 'shadow');
+    assert.equal(group!.coordinator.protocol, 'openai-chat-completions');
+    assert.equal(group!.coordinator.reasoningSplit, false);
     assert.equal(group!.control.cadence, 'milestone');
     assert.equal(group!.loop.maxRounds, 5);
     assert.deepEqual(group!.loop.verificationCommands, [{ command: 'pnpm', args: ['test'] }]);
     assert.deepEqual(config.flocks, {}, 'multi-group workflows are opt-in');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadConfig: known provider capabilities are inferred, but explicit invalid protocol/options fail closed', () => {
+  const { dir, repoDir } = setup();
+  try {
+    const configPath = join(dir, 'config.yaml');
+    const anthropic = VALID_YAML(repoDir)
+      .replace('provider: openrouter', 'provider: anthropic')
+      .replace('https://openrouter.ai/api/v1', 'https://api.anthropic.com/v1')
+      .replace('model: gpt-5.6-luna', 'model: claude-sonnet-4-6')
+      .replace('OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY');
+    writeFileSync(configPath, anthropic);
+    const anthropicConfig = loadConfig(configPath).groups['examprep-dual-lens']!.coordinator;
+    assert.equal(anthropicConfig.protocol, 'anthropic-messages');
+    assert.equal(anthropicConfig.structuredOutput, 'none');
+
+    const minimax = VALID_YAML(repoDir)
+      .replace('provider: openrouter', 'provider: minimax')
+      .replace('https://openrouter.ai/api/v1', 'https://api.minimax.io/v1')
+      .replace('model: gpt-5.6-luna', 'model: MiniMax-M2.7')
+      .replace('OPENROUTER_API_KEY', 'MINIMAX_API_KEY');
+    writeFileSync(configPath, minimax);
+    assert.equal(loadConfig(configPath).groups['examprep-dual-lens']!.coordinator.reasoningSplit, true);
+
+    writeFileSync(configPath, `${VALID_YAML(repoDir)}\n`.replace('mode: shadow', 'protocol: made-up\n      mode: shadow'));
+    assert.throws(() => loadConfig(configPath), /coordinator\.protocol/);
+    writeFileSync(configPath, `${VALID_YAML(repoDir)}\n`.replace('mode: shadow', 'reasoning_split: yes\n      mode: shadow'));
+    assert.throws(() => loadConfig(configPath), /reasoning_split must be a boolean/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

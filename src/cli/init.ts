@@ -5,50 +5,27 @@ import { stdin as input, stdout as output } from 'node:process';
 import { dump } from 'js-yaml';
 import { HERDR_AGENT_KINDS, type AgentKindConfig } from '../config/types.js';
 import { isEnvironmentVariableName, validateHttpUrl } from '../config/validators.js';
+import { COORDINATOR_PROTOCOLS, PROVIDER_PROFILES, inferCoordinatorProtocol, normalizeProviderId, resolveProviderProfile, type CoordinatorProtocol } from '../coordinator/providerProfiles.js';
 
 interface ProviderPreset {
   baseUrl: string;
   model: string;
   apiKeyEnv?: string;
   structuredOutput: 'json_object' | 'none';
+  protocol: CoordinatorProtocol;
+  reasoningSplit: boolean;
 }
 
-export const PROVIDER_PRESETS: Record<string, ProviderPreset> = {
-  openrouter: {
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'openai/gpt-5.6-luna',
-    apiKeyEnv: 'OPENROUTER_API_KEY',
-    structuredOutput: 'json_object',
-  },
-  openai: {
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-5.4-mini',
-    apiKeyEnv: 'OPENAI_API_KEY',
-    structuredOutput: 'json_object',
-  },
-  deepseek: {
-    baseUrl: 'https://api.deepseek.com',
-    model: 'deepseek-chat',
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
-    structuredOutput: 'json_object',
-  },
-  minimax: {
-    baseUrl: 'https://api.minimax.io/v1',
-    model: 'MiniMax-M2.5',
-    apiKeyEnv: 'MINIMAX_API_KEY',
-    structuredOutput: 'json_object',
-  },
-  ollama: {
-    baseUrl: 'http://127.0.0.1:11434/v1',
-    model: 'qwen3-coder',
-    structuredOutput: 'none',
-  },
-  'lm-studio': {
-    baseUrl: 'http://127.0.0.1:1234/v1',
-    model: 'local-model',
-    structuredOutput: 'none',
-  },
-};
+export const PROVIDER_PRESETS: Record<string, ProviderPreset> = Object.fromEntries(
+  Object.entries(PROVIDER_PROFILES).map(([id, profile]) => [id, {
+    baseUrl: profile.baseUrl,
+    model: profile.model,
+    ...(profile.apiKeyEnv ? { apiKeyEnv: profile.apiKeyEnv } : {}),
+    structuredOutput: profile.structuredOutput,
+    protocol: profile.protocol,
+    reasoningSplit: profile.reasoningSplit ?? false,
+  }]),
+);
 
 export interface InitOptions {
   directory: string;
@@ -59,6 +36,8 @@ export interface InitOptions {
   model: string;
   apiKeyEnv?: string;
   structuredOutput: 'json_object' | 'none';
+  protocol?: CoordinatorProtocol;
+  reasoningSplit?: boolean;
   group: string;
   force: boolean;
 }
@@ -106,6 +85,12 @@ export function writeStarterConfig(options: InitOptions): { configPath: string; 
   if (options.structuredOutput !== 'json_object' && options.structuredOutput !== 'none') {
     throw new Error('--structured-output must be json_object or none');
   }
+  const profile = resolveProviderProfile(options.provider);
+  const protocol = options.protocol ?? inferCoordinatorProtocol(options.provider);
+  const reasoningSplit = options.reasoningSplit ?? profile?.reasoningSplit ?? false;
+  if (!COORDINATOR_PROTOCOLS.includes(protocol)) {
+    throw new Error(`--protocol must be one of ${COORDINATOR_PROTOCOLS.join('|')}`);
+  }
   const configDir = join(directory, '.agentflock');
   const configPath = join(configDir, 'config.yaml');
   const stagesPath = join(configDir, 'stages.yaml');
@@ -121,6 +106,8 @@ export function writeStarterConfig(options: InitOptions): { configPath: string; 
     ...(options.apiKeyEnv ? { api_key_env: options.apiKeyEnv } : {}),
     timeout_ms: 60_000,
     structured_output: options.structuredOutput,
+    protocol,
+    ...(reasoningSplit ? { reasoning_split: true } : {}),
     mode: 'supervised',
     rubric: 'default',
   };
@@ -166,12 +153,19 @@ export async function runInit(flags: Record<string, string>): Promise<{ configPa
   const nonInteractive = flags.yes === 'true';
   let builder = flagValue(flags, 'builder', 'claude');
   let reviewer = flagValue(flags, 'reviewer', 'codex');
-  let provider = flagValue(flags, 'provider', 'openrouter');
+  let provider = normalizeProviderId(flagValue(flags, 'provider', 'openrouter'));
   let preset = PROVIDER_PRESETS[provider];
   let model = flagValue(flags, 'model', preset?.model ?? 'coordinator-model');
   let baseUrl = flagValue(flags, 'base-url', preset?.baseUrl ?? 'http://127.0.0.1:11434/v1');
   let apiKeyEnv = flags['api-key-env'] ?? preset?.apiKeyEnv;
   let structuredOutput = flagValue(flags, 'structured-output', preset?.structuredOutput ?? 'json_object');
+  let protocol = flagValue(flags, 'protocol', preset?.protocol ?? 'openai-chat-completions') as CoordinatorProtocol;
+  let reasoningSplit = flags['reasoning-split'] === undefined
+    ? (preset?.reasoningSplit ?? false)
+    : flags['reasoning-split'] === 'true';
+  if (flags['reasoning-split'] !== undefined && !['true', 'false'].includes(flags['reasoning-split']!)) {
+    throw new Error('--reasoning-split must be true or false');
+  }
   let group = flagValue(flags, 'group', 'default');
 
   if (!nonInteractive && input.isTTY && output.isTTY) {
@@ -179,12 +173,18 @@ export async function runInit(flags: Record<string, string>): Promise<{ configPa
     try {
       builder = (await rl.question(`Builder CLI [${builder}]: `)).trim() || builder;
       reviewer = (await rl.question(`Reviewer CLI [${reviewer}]: `)).trim() || reviewer;
-      provider = (await rl.question(`Coordinator provider [${provider}]: `)).trim() || provider;
+      provider = normalizeProviderId((await rl.question(`Coordinator provider [${provider}]: `)).trim() || provider);
       preset = PROVIDER_PRESETS[provider];
-      baseUrl = (await rl.question(`OpenAI-compatible base URL [${preset?.baseUrl ?? baseUrl}]: `)).trim() || preset?.baseUrl || baseUrl;
+      baseUrl = (await rl.question(`Coordinator API base URL [${preset?.baseUrl ?? baseUrl}]: `)).trim() || preset?.baseUrl || baseUrl;
       model = (await rl.question(`Coordinator model [${preset?.model ?? model}]: `)).trim() || preset?.model || model;
       apiKeyEnv = (await rl.question(`API-key environment variable [${preset?.apiKeyEnv ?? 'none'}]: `)).trim() || preset?.apiKeyEnv;
       structuredOutput = (await rl.question(`Structured output (json_object|none) [${preset?.structuredOutput ?? structuredOutput}]: `)).trim() || preset?.structuredOutput || structuredOutput;
+      protocol = ((await rl.question(`Coordinator protocol (${COORDINATOR_PROTOCOLS.join('|')}) [${preset?.protocol ?? protocol}]: `)).trim() || preset?.protocol || protocol) as CoordinatorProtocol;
+      const reasoningAnswer = (await rl.question(`Split reasoning from final JSON (true|false) [${preset?.reasoningSplit ?? reasoningSplit}]: `)).trim();
+      if (reasoningAnswer !== '' && !['true', 'false'].includes(reasoningAnswer)) {
+        throw new Error('--reasoning-split must be true or false');
+      }
+      reasoningSplit = reasoningAnswer === '' ? (preset?.reasoningSplit ?? reasoningSplit) : reasoningAnswer === 'true';
       group = (await rl.question(`Group name [${group}]: `)).trim() || group;
     } finally {
       rl.close();
@@ -197,6 +197,9 @@ export async function runInit(flags: Record<string, string>): Promise<{ configPa
   if (structuredOutput !== 'json_object' && structuredOutput !== 'none') {
     throw new Error('--structured-output must be json_object or none');
   }
+  if (!COORDINATOR_PROTOCOLS.includes(protocol)) {
+    throw new Error(`--protocol must be one of ${COORDINATOR_PROTOCOLS.join('|')}`);
+  }
   const result = writeStarterConfig({
     directory,
     builder,
@@ -206,6 +209,8 @@ export async function runInit(flags: Record<string, string>): Promise<{ configPa
     model,
     ...(apiKeyEnv ? { apiKeyEnv } : {}),
     structuredOutput,
+    protocol,
+    reasoningSplit,
     group,
     force: flags.force === 'true',
   });

@@ -8,7 +8,7 @@ import { loadStageManifest } from '../config/loadStageManifest.js';
 import { runDoctor, printDoctorReport } from './doctor.js';
 import { startWebServer } from '../web/server.js';
 import { GroupSupervisor } from '../group/GroupSupervisor.js';
-import { HttpCoordinator } from '../coordinator/HttpCoordinator.js';
+import { createHttpCoordinator } from '../coordinator/createHttpCoordinator.js';
 import { deriveSessionName } from '../session/dedicatedSession.js';
 import { groupKey as computeGroupKey } from '../ownership/groupKey.js';
 import { controlSocketPathFor, groupStateDir } from '../paths/platformPaths.js';
@@ -58,7 +58,7 @@ const HELP = [
 ].join('\n');
 
 const COMMAND_HELP: Record<string, string> = {
-  init: 'agentflock init [--directory path] [--builder claude] [--reviewer codex] [--provider openrouter] [--model id] [--base-url URL] [--api-key-env NAME|none] [--structured-output json_object|none] [--group default] [--yes] [--force true]',
+  init: 'agentflock init [--directory path] [--builder claude] [--reviewer codex] [--provider openrouter] [--model id] [--base-url URL] [--api-key-env NAME|none] [--protocol openai-chat-completions|anthropic-messages] [--structured-output json_object|none] [--reasoning-split true|false] [--group default] [--yes] [--force true]',
   config: 'agentflock config validate [--config .agentflock/config.yaml]',
   doctor: 'agentflock doctor [--config path] [--json true] [--check-provider true  # sends a tiny paid/local request]',
   completion: 'agentflock completion <bash|zsh|fish>',
@@ -191,13 +191,7 @@ function buildSupervisor(configPath: string, groupName: string, group: GroupConf
     throw new Error(`$${group.coordinator.apiKeyEnv} is not set -- export it before running (see \`agentflock doctor\`)`);
   }
   const stageManifest = loadStageManifest(group.stageManifestPath);
-  const coordinator = new HttpCoordinator({
-    baseUrl: group.coordinator.baseUrl,
-    ...(apiKey ? { apiKey } : {}),
-    model: group.coordinator.model,
-    timeoutMs: group.coordinator.timeoutMs ?? 60_000,
-    structuredOutput: group.coordinator.structuredOutput ?? 'json_object',
-  });
+  const coordinator = createHttpCoordinator(group.coordinator, apiKey);
   const groupKey = computeGroupKey(configPath, groupName);
   const forceStandIn = flags[UNSAFE_TEST_ONLY_FLAG] === 'true';
   return new GroupSupervisor({

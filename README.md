@@ -6,7 +6,7 @@ coordinator spots loops, drift, and blockers. [Herdr](https://herdr.dev) keeps
 the terminal sessions alive; AgentFlock adds evidence checks, crash recovery,
 human approval controls, multi-group coordination, and a local web UI.
 
-> **Public beta:** `0.1.0-beta.1`. Start in supervised mode and review every
+> **Public beta:** `0.1.0-beta.2`. Start in supervised mode and review every
 > milestone. AgentFlock never opens your desktop browser unless you pass
 > `--open true`.
 
@@ -18,20 +18,20 @@ Claude CLI (Opus) builds, Codex CLI (Sol) reviews, Herdr keeps both sessions
 alive, and AgentFlock coordinates the evidence and human milestone gate. Click
 the animation for the higher-quality 20-second MP4.
 
-The quick start uses the explicit beta package (`npx agentflock@0.1.0-beta.1`). If you
+The quick start uses the explicit beta package (`npx agentflock@0.1.0-beta.2`). If you
 prefer the shorter `agentflock` commands used in the reference guides, install
 the same beta globally first:
 
 ```bash
-npm install --global agentflock@0.1.0-beta.1
+npm install --global agentflock@0.1.0-beta.2
 ```
 
 For a provenance-first install, verify the exact immutable version before
 installing it:
 
 ```bash
-npm view agentflock@0.1.0-beta.1 repository.url dist.integrity dist.attestations
-npm install --global agentflock@0.1.0-beta.1
+npm view agentflock@0.1.0-beta.2 repository.url dist.integrity dist.attestations
+npm install --global agentflock@0.1.0-beta.2
 ```
 
 The repository must be `neospark-sol/agentflock`, and `dist.attestations`
@@ -61,14 +61,14 @@ sign in to each chosen CLI using its own instructions.
 Run this from the repository the agents should work on:
 
 ```bash
-npx agentflock@0.1.0-beta.1 init
+npx agentflock@0.1.0-beta.2 init
 ```
 
 The wizard creates `.agentflock/config.yaml` and `.agentflock/stages.yaml`.
 For a noninteractive Claude-builder/Codex-reviewer starter:
 
 ```bash
-npx agentflock@0.1.0-beta.1 init --yes
+npx agentflock@0.1.0-beta.2 init --yes
 ```
 
 It never writes API keys. Export the environment variable printed by `init`:
@@ -80,16 +80,16 @@ export OPENROUTER_API_KEY='...'
 ### 3. Check and start
 
 ```bash
-npx agentflock@0.1.0-beta.1 config validate
-npx agentflock@0.1.0-beta.1 doctor
-npx agentflock@0.1.0-beta.1 up
+npx agentflock@0.1.0-beta.2 config validate
+npx agentflock@0.1.0-beta.2 doctor
+npx agentflock@0.1.0-beta.2 up
 ```
 
 `up` stays running and prints a fresh, single-use local web URL. Open the
 complete URL yourself. From a second terminal in the same repository:
 
 ```bash
-npx agentflock@0.1.0-beta.1 run default --run-id first-run
+npx agentflock@0.1.0-beta.2 run default --run-id first-run
 ```
 
 The browser shows turns, evidence, approvals, cadence controls, steering, and
@@ -147,10 +147,12 @@ agents rely on Herdr's integration and should begin in supervised mode. See
 
 ### Coordinator providers
 
-The coordinator uses an OpenAI-compatible Chat Completions endpoint. `init`
-includes presets for OpenRouter, OpenAI, DeepSeek, MiniMax, Ollama, and LM
-Studio. Custom gateways are supported with `provider`, `base_url`, `model`, an
-optional `api_key_env`, and structured-output settings.
+The coordinator supports OpenAI-compatible Chat Completions plus native
+Anthropic Messages. `init` includes capability-aware presets for OpenRouter,
+OpenAI, Anthropic, Gemini, DeepSeek, MiniMax, xAI, Mistral, Groq, Together,
+Ollama, and LM Studio. Unknown provider names remain valid for custom
+OpenAI-compatible gateways; protocol and reasoning behavior can be explicit in
+configuration instead of being guessed from a brand name.
 
 See [Coordinator providers](docs/providers.md) for copyable configurations and
 provider-specific caveats.

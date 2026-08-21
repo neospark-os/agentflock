@@ -62,6 +62,25 @@ test('init: local OpenAI-compatible servers do not require a fake API key', asyn
   }
 });
 
+test('init: hosted provider presets emit the transport capabilities needed at runtime', async () => {
+  for (const [provider, expected] of [
+    ['anthropic', { protocol: 'anthropic-messages', structuredOutput: 'none', reasoningSplit: false }],
+    ['gemini', { protocol: 'openai-chat-completions', structuredOutput: 'json_object', reasoningSplit: false }],
+    ['minimax', { protocol: 'openai-chat-completions', structuredOutput: 'json_object', reasoningSplit: true }],
+  ] as const) {
+    const dir = mkdtempSync(join(tmpdir(), `af-init-${provider}-`));
+    try {
+      await execFileAsync('node', [CLI_ENTRY, 'init', '--yes', '--directory', dir, '--provider', provider]);
+      const coordinator = loadConfig(join(dir, '.agentflock', 'config.yaml')).groups.default!.coordinator;
+      assert.equal(coordinator.protocol, expected.protocol);
+      assert.equal(coordinator.structuredOutput, expected.structuredOutput);
+      assert.equal(coordinator.reasoningSplit, expected.reasoningSplit);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test('init: rejects coordinator values that the config loader would reject', () => {
   const dir = mkdtempSync(join(tmpdir(), 'af-init-validation-'));
   const defaults = {
