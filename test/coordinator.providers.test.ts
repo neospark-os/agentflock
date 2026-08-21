@@ -145,6 +145,32 @@ test('response normalization never scans arbitrary prose for a permissive verdic
   }
 });
 
+test('timeout remains active while a provider stalls its response body after sending headers', async () => {
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.flushHeaders();
+    res.write('{"choices":');
+    // Deliberately never finish the body. AbortSignal must terminate parsing.
+  });
+  const url = await new Promise<string>((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      resolve(`http://127.0.0.1:${port}`);
+    });
+  });
+  try {
+    const coordinator = new HttpCoordinator({ baseUrl: url, model: 'test', timeoutMs: 50 });
+    await assert.rejects(
+      () => coordinator.round('Return JSON.'),
+      (error) => error instanceof FailClosed && error.reason === 'timeout',
+    );
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test('provider profile headers cannot override authentication or content type', () => {
   assert.throws(
     () => new HttpCoordinator({ baseUrl: 'https://example.invalid', model: 'test', extraHeaders: { Authorization: 'evil' } }),

@@ -74,49 +74,53 @@ export class HttpCoordinator implements Coordinator {
     const attempts = 2; // 1 retry on malformed JSON
     for (let attempt = 0; attempt < attempts; attempt++) {
       let res: Response;
+      let responseBody: unknown;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
+        let endpoint: string;
+        let requestBody: Record<string, unknown>;
+        if (protocol === 'anthropic-messages') {
+          if (apiKey) headers['x-api-key'] = apiKey;
+          headers['anthropic-version'] = '2023-06-01';
+          endpoint = `${baseUrl.replace(/\/$/, '')}/messages`;
+          requestBody = { model, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] };
+        } else {
+          if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+          endpoint = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
+          requestBody = { model, messages: [{ role: 'user', content: prompt }] };
+          if (structuredOutput === 'json_object') requestBody.response_format = { type: 'json_object' };
+          if (reasoningSplit) requestBody.reasoning_split = true;
+        }
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new FailClosed('provider_error', `HTTP ${res.status}`);
+        }
         try {
-          const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
-          let endpoint: string;
-          let body: Record<string, unknown>;
-          if (protocol === 'anthropic-messages') {
-            if (apiKey) headers['x-api-key'] = apiKey;
-            headers['anthropic-version'] = '2023-06-01';
-            endpoint = `${baseUrl.replace(/\/$/, '')}/messages`;
-            body = { model, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] };
-          } else {
-            if (apiKey) headers.authorization = `Bearer ${apiKey}`;
-            endpoint = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
-            body = { model, messages: [{ role: 'user', content: prompt }] };
-            if (structuredOutput === 'json_object') body.response_format = { type: 'json_object' };
-            if (reasoningSplit) body.reasoning_split = true;
-          }
-          res = await fetch(endpoint, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          });
-        } finally {
-          clearTimeout(timer);
+          responseBody = await res.json();
+        } catch (err) {
+          if ((err as Error).name === 'AbortError') throw err;
+          responseBody = null;
         }
       } catch (err) {
         if ((err as Error).name === 'AbortError') {
           throw new FailClosed('timeout', `no response within ${timeoutMs}ms`);
         }
+        if (err instanceof FailClosed) throw err;
         throw new FailClosed('provider_error', (err as Error).message);
+      } finally {
+        clearTimeout(timer);
       }
 
-      if (!res.ok) {
-        throw new FailClosed('provider_error', `HTTP ${res.status}`);
-      }
-
-      const body = await res.json().catch(() => null);
       const content = protocol === 'anthropic-messages'
-        ? extractAnthropicText(body)
-        : extractOpenAiCompatibleText(body);
+        ? extractAnthropicText(responseBody)
+        : extractOpenAiCompatibleText(responseBody);
       let parsed: unknown;
       try {
         parsed = parseStrictJsonText(content);

@@ -51,6 +51,9 @@ npx agentflock@0.1.0-beta.2 init --yes --provider gemini
 npx agentflock@0.1.0-beta.2 init --yes --provider minimax
 ```
 
+Choose one of those alternatives per project. AgentFlock refuses to overwrite
+an existing `.agentflock/config.yaml` unless you explicitly pass `--force true`.
+
 `init` writes the selected base URL, example model, key-environment name,
 protocol, structured-output mode, and provider capabilities. Model catalogues
 change quickly; verify the generated model identifier against the provider and
