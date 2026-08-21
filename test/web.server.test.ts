@@ -1,9 +1,8 @@
 // PR4: real HTTP requests against a real Fastify server -- the fragment-
 // bootstrap token exchange, the HttpOnly/SameSite session cookie, the
 // CSRF double-submit header, and Host/Origin validation are all
-// exercised as actual network round-trips (via fetch()), not mocked --
-// the same discipline this program applies to herdr itself (S0's own
-// standing lesson: prove real state via real reads, not simulated ones).
+// exercised as actual network round-trips (via fetch()), not mocked. Real
+// state is proved through real reads rather than inferred from test doubles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';

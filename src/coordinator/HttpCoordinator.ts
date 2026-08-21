@@ -20,8 +20,8 @@ export interface HttpCoordinatorOptions {
   egressPolicy?: EgressPolicy;
 }
 
-// Provider-agnostic client ported from s0-spike/coordinator-client.mjs,
-// speaking the OpenAI-compatible chat-completions shape (works against
+// Provider-agnostic client speaking the OpenAI-compatible chat-completions
+// shape (works against
 // OpenAI and OpenRouter directly; DeepSeek/MiniMax documented as "should
 // work, unverified" per plan §3.4 until contract-tested). One retry on
 // invalid JSON, then fail closed; timeout and provider errors fail closed

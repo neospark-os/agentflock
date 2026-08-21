@@ -34,8 +34,8 @@ export interface NonceStatus {
   // Raw bytes as they exist on "disk" (the runtime's own record) -- the
   // orchestrator hashes these itself and compares against
   // manifest.content_hash. Never precomputed/shared with the manifest's
-  // own hash field; that would just be the self-comparison bug S0 caught
-  // twice (artifact-hash check, killTier's pgid check) reappearing here.
+  // own hash field; that would recreate the self-comparison bug covered by
+  // the artifact-hash and kill-tier regression tests.
   artifactBytes: Buffer | null;
 }
 

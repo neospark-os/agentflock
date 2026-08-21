@@ -1,6 +1,0 @@
-{
-  "name": "agentflock-s0-spike",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=22.13" }
-}

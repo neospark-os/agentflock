@@ -8,10 +8,8 @@ import type { CoordinatorVerdict } from '../journal/Journal.js';
 // categories the plan names explicitly. These are STRUCTURAL fixtures:
 // they prove the scoring machinery (scoreReplaySuite.ts) computes the
 // right metric for each labelled shape, using a canned coordinatorVerdict
-// so the harness runs deterministically without a real provider endpoint
-// -- the same honest limitation S0 already documented for the
-// coordinator's real-provider call (no API key available in this
-// environment). Real numbers from a real model are a later, separate
+// so the harness runs deterministically without a real provider endpoint.
+// Real numbers from a real model are a later, separate
 // step; what ships here is the harness itself, verified correct against
 // known-shape fixtures.
 export type ReplayCategory =
