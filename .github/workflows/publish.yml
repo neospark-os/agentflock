@@ -15,6 +15,10 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HERDR_VERSION: 0.8.2
+      HERDR_LINUX_X86_64_SHA256: 976150a14d490c94b243ea2e1a7eb2dfb67f12e36b182db90936f6728e6aecf4
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -28,6 +32,19 @@ jobs:
 
       - name: Use a trusted-publishing-capable npm CLI
         run: npm install --global npm@11.19.0
+
+      # The release gate contains real Herdr integration tests. Install a
+      # version-pinned binary and verify its digest before executing it.
+      - name: Install pinned Herdr runtime
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/herdrdev/herdr/releases/download/v${HERDR_VERSION}/herdr-linux-x86_64" \
+            --output /tmp/herdr
+          echo "${HERDR_LINUX_X86_64_SHA256}  /tmp/herdr" | sha256sum --check --strict
+          mkdir -p "${HOME}/.local/bin"
+          install -m 0755 /tmp/herdr "${HOME}/.local/bin/herdr"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          "${HOME}/.local/bin/herdr" --version
 
       - name: Require tag and package version to match
         env:
