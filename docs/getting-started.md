@@ -23,7 +23,7 @@ instructions at <https://herdr.dev/docs/install/>.
 From your project root:
 
 ```bash
-npx agentflock@beta init
+npx agentflock@0.1.0-beta.1 init
 ```
 
 The starter uses group `default`, Claude as builder, Codex as reviewer,
@@ -36,24 +36,24 @@ commands.
 
 ```bash
 export OPENROUTER_API_KEY='...'
-npx agentflock@beta config validate
-npx agentflock@beta doctor
-npx agentflock@beta doctor --check-provider true  # optional: sends one tiny request
-npx agentflock@beta up
+npx agentflock@0.1.0-beta.1 config validate
+npx agentflock@0.1.0-beta.1 doctor
+npx agentflock@0.1.0-beta.1 doctor --check-provider true  # optional: sends one tiny request
+npx agentflock@0.1.0-beta.1 up
 ```
 
 Keep that terminal open. Copy the complete printed URL into a browser. In a
 second terminal:
 
 ```bash
-npx agentflock@beta run default --run-id onboarding-1
+npx agentflock@0.1.0-beta.1 run default --run-id onboarding-1
 ```
 
 Use milestone cadence first and inspect the evidence packet before approval.
 If an agent needs an interactive login or permission:
 
 ```bash
-npx agentflock@beta attach default
+npx agentflock@0.1.0-beta.1 attach default
 ```
 
 Read [Operations](operations.md) before leaving a long run unattended,

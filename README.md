@@ -6,7 +6,7 @@ coordinator spots loops, drift, and blockers. [Herdr](https://herdr.dev) keeps
 the terminal sessions alive; AgentFlock adds evidence checks, crash recovery,
 human approval controls, multi-group coordination, and a local web UI.
 
-> **Public beta:** `0.1.0-beta.0`. Start in supervised mode and review every
+> **Public beta:** `0.1.0-beta.1`. Start in supervised mode and review every
 > milestone. AgentFlock never opens your desktop browser unless you pass
 > `--open true`.
 
@@ -18,13 +18,26 @@ Claude CLI (Opus) builds, Codex CLI (Sol) reviews, Herdr keeps both sessions
 alive, and AgentFlock coordinates the evidence and human milestone gate. Click
 the animation for the higher-quality 20-second MP4.
 
-The quick start uses the explicit beta package (`npx agentflock@beta`). If you
+The quick start uses the explicit beta package (`npx agentflock@0.1.0-beta.1`). If you
 prefer the shorter `agentflock` commands used in the reference guides, install
 the same beta globally first:
 
 ```bash
-npm install --global agentflock@beta
+npm install --global agentflock@0.1.0-beta.1
 ```
+
+For a provenance-first install, verify the exact immutable version before
+installing it:
+
+```bash
+npm view agentflock@0.1.0-beta.1 repository.url dist.integrity dist.attestations
+npm install --global agentflock@0.1.0-beta.1
+```
+
+The repository must be `neospark-sol/agentflock`, and `dist.attestations`
+should contain npm's provenance and publish attestations. Dependency installs
+can additionally verify registry signatures and attestations with
+`npm audit signatures`.
 
 ## Five-minute start
 
@@ -48,14 +61,14 @@ sign in to each chosen CLI using its own instructions.
 Run this from the repository the agents should work on:
 
 ```bash
-npx agentflock@beta init
+npx agentflock@0.1.0-beta.1 init
 ```
 
 The wizard creates `.agentflock/config.yaml` and `.agentflock/stages.yaml`.
 For a noninteractive Claude-builder/Codex-reviewer starter:
 
 ```bash
-npx agentflock@beta init --yes
+npx agentflock@0.1.0-beta.1 init --yes
 ```
 
 It never writes API keys. Export the environment variable printed by `init`:
@@ -67,16 +80,16 @@ export OPENROUTER_API_KEY='...'
 ### 3. Check and start
 
 ```bash
-npx agentflock@beta config validate
-npx agentflock@beta doctor
-npx agentflock@beta up
+npx agentflock@0.1.0-beta.1 config validate
+npx agentflock@0.1.0-beta.1 doctor
+npx agentflock@0.1.0-beta.1 up
 ```
 
 `up` stays running and prints a fresh, single-use local web URL. Open the
 complete URL yourself. From a second terminal in the same repository:
 
 ```bash
-npx agentflock@beta run default --run-id first-run
+npx agentflock@0.1.0-beta.1 run default --run-id first-run
 ```
 
 The browser shows turns, evidence, approvals, cadence controls, steering, and

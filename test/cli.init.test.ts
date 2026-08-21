@@ -12,6 +12,7 @@ import { writeStarterConfig } from '../src/cli/init.js';
 const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_ENTRY = join(__dirname, '..', 'src', 'cli', 'main.js');
+const PACKAGE_VERSION = (JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version;
 
 test('init: an empty repository becomes runnable without copying hidden example files', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'af-init-'));
@@ -88,7 +89,7 @@ test('CLI exposes version, command help, completion, machine-readable doctor, an
   try {
     await execFileAsync('node', [CLI_ENTRY, 'init', '--yes', '--directory', dir, '--provider', 'ollama']);
     const version = await execFileAsync('node', [CLI_ENTRY, '--version']);
-    assert.match(version.stdout, /^0\.1\.0-beta\.0\s*$/);
+    assert.equal(version.stdout.trim(), PACKAGE_VERSION);
     const help = await execFileAsync('node', [CLI_ENTRY, 'run', '--help']);
     assert.match(help.stdout, /agentflock run <group>/);
     const validation = await execFileAsync('node', [CLI_ENTRY, 'config', 'validate'], { cwd: dir });

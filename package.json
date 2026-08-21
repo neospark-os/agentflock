@@ -1,6 +1,6 @@
 {
   "name": "agentflock",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "license": "MIT",
   "author": "NeoSpark Solutions",
@@ -11,6 +11,11 @@
   "homepage": "https://github.com/neospark-sol/agentflock#readme",
   "bugs": {
     "url": "https://github.com/neospark-sol/agentflock/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta",
+    "provenance": true
   },
   "keywords": [
     "ai-agents",
