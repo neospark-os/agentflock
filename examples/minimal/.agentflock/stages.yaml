@@ -1,0 +1,8 @@
+stages:
+  - id: first-milestone
+    scope: Implement one bounded, reviewable milestone from the agreed plan.
+    paths:
+      - "**"
+    acceptance_commands:
+      - command: npm
+        args: [test]

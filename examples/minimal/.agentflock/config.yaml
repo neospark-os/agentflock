@@ -1,0 +1,32 @@
+# Copy this .agentflock directory into the root of the repository that
+# AgentFlock should coordinate. Relative paths resolve from this file.
+groups:
+  default:
+    repo: ..
+    allow_dirty: false
+    stage_manifest: stages.yaml
+    agents:
+      builder:
+        kind: claude
+      reviewer:
+        kind: codex
+    coordinator:
+      provider: openrouter
+      base_url: https://openrouter.ai/api/v1
+      model: gpt-5.6-luna
+      api_key_env: OPENROUTER_API_KEY
+      mode: supervised
+      rubric: default
+    control:
+      # Safe default: agents work to a milestone before asking for approval.
+      cadence: milestone
+    loop:
+      max_rounds: 5
+      # Commands are argv arrays, never shell strings.
+      verification_commands:
+        - command: npm
+          args: [test]
+
+flocks:
+  all:
+    groups: [default]

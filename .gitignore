@@ -1,0 +1,4 @@
+.agentflock/exchange/
+node_modules/
+dist/
+release/*.tgz

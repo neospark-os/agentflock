@@ -1,0 +1,30 @@
+id = "neospark.agentflock"
+name = "AgentFlock"
+version = "0.1.0-beta.0"
+min_herdr_version = "0.8.0"
+description = "AI-coordinated builder and reviewer groups with durable milestone control"
+platforms = ["linux", "macos"]
+
+[[build]]
+command = ["npm", "ci"]
+
+[[build]]
+command = ["npm", "run", "build"]
+
+[[actions]]
+id = "doctor"
+title = "AgentFlock: Check this workspace"
+contexts = ["workspace"]
+command = ["node", "dist/src/plugin/herdrPlugin.js", "doctor"]
+
+[[actions]]
+id = "open-control"
+title = "AgentFlock: Open control plane"
+contexts = ["workspace"]
+command = ["node", "dist/src/plugin/herdrPlugin.js", "open-control"]
+
+[[panes]]
+id = "control"
+title = "AgentFlock Control"
+placement = "tab"
+command = ["node", "dist/src/plugin/herdrPlugin.js", "control"]

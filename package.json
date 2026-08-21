@@ -1,0 +1,69 @@
+{
+  "name": "agentflock",
+  "version": "0.1.0-beta.0",
+  "type": "module",
+  "license": "MIT",
+  "author": "NeoSpark Solutions",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neospark-os/agentflock.git"
+  },
+  "homepage": "https://github.com/neospark-os/agentflock#readme",
+  "bugs": {
+    "url": "https://github.com/neospark-os/agentflock/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "cli-agents",
+    "herdr",
+    "orchestration",
+    "pair-programming"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "agentflock": "./bin/agentflock.js"
+  },
+  "files": [
+    "dist/src",
+    "bin",
+    "examples",
+    "herdr-plugin.toml",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "exports": {
+    "./journal": "./dist/src/journal/Journal.js",
+    "./ownership": "./dist/src/ownership/lock.js",
+    "./orchestrator": "./dist/src/orchestrator/Orchestrator.js",
+    "./runtime": "./dist/src/runtime/types.js",
+    "./coordinator": "./dist/src/coordinator/types.js",
+    "./evidence": "./dist/src/evidence/types.js",
+    "./artifact": "./dist/src/artifact/publish.js",
+    "./paths": "./dist/src/paths/platformPaths.js",
+    "./security/dirty-tree": "./dist/src/security/dirtyTreeGuard.js",
+    "./security/egress": "./dist/src/security/egress.js",
+    "./control": "./dist/src/control/socket.js",
+    "./daemon": "./dist/src/daemon/agentflockd.js",
+    "./flock": "./dist/src/flock/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test --test-concurrency=1 dist/test/*.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "npm run build",
+    "verify:package": "node scripts/verify-package.mjs",
+    "release:check": "npm run typecheck && npm test && npm audit --omit=dev --audit-level=high && npm run verify:package",
+    "prepublishOnly": "npm run release:check"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.13.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "fastify": "^5.12.1",
+    "js-yaml": "^4.3.1"
+  }
+}
