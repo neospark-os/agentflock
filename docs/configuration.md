@@ -1,7 +1,7 @@
 # Configuration reference
 
-Commands below assume `npm install --global agentflock@beta`. Without a global
-install, replace `agentflock` with `npx agentflock@beta`.
+Commands below assume `npm install --global agentflock@0.1.0-beta.1`. Without a global
+install, replace `agentflock` with `npx agentflock@0.1.0-beta.1`.
 
 AgentFlock reads `.agentflock/config.yaml` from the current directory unless
 `--config <path>` is supplied. Relative paths resolve from the configuration

@@ -86,6 +86,16 @@ for (const [subpath, target] of Object.entries(packageJson.exports ?? {})) {
 assert.equal(packageJson.license, 'MIT', 'public package must declare the MIT license');
 assert.equal(packageJson.engines?.node, '>=22.13', 'Node engine floor must stay explicit');
 assert.equal(packageJson.bin?.agentflock, './bin/agentflock.js', 'agentflock CLI bin mapping changed unexpectedly');
+assert.equal(
+  packageJson.repository?.url,
+  'git+https://github.com/neospark-sol/agentflock.git',
+  'package provenance repository must match the canonical public repository',
+);
+assert.deepEqual(
+  packageJson.publishConfig,
+  { access: 'public', tag: 'beta', provenance: true },
+  'publishing must remain public, beta-tagged, and provenance-enabled',
+);
 
 process.stdout.write(
   `Package manifest verified: ${report.name}@${report.version}, ${report.entryCount} files, ${report.size} packed bytes.\n`,

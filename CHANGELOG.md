@@ -6,6 +6,8 @@ configuration with documented migration guidance.
 
 ## Unreleased
 
+## 0.1.0-beta.1 — 2026-08-21
+
 - Add guided `agentflock init`, configuration validation, version/help, shell
   completion, JSON diagnostics, and opt-in live provider checks.
 - Follow the installed Herdr agent-kind catalogue dynamically while retaining
@@ -15,6 +17,9 @@ configuration with documented migration guidance.
 - Replace the contributor-heavy README with a beginner-first quick start and
   focused configuration, provider, agent, operations, and troubleshooting docs.
 - Verify onboarding through the actual packed npm artifact from an empty project.
+- Correct package metadata after the repository moved to
+  `neospark-sol/agentflock`, publish through npm Trusted Publishing with
+  provenance, and document exact-version verification.
 
 ## 0.1.0-beta.0 — 2026-08-21
 
