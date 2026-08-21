@@ -43,7 +43,7 @@ async function herdrJson(args: string[]): Promise<any> {
   return JSON.parse(stdout);
 }
 
-// S0 finding, still true in production: `pane run` (and a few other
+// Herdr compatibility note: `pane run` (and a few other
 // socket-API calls) print nothing on success -- no JSON envelope to parse.
 async function herdrRun(args: string[]): Promise<void> {
   await execFileAsync('herdr', args);
@@ -140,13 +140,11 @@ export interface HerdrRuntimeOptions {
 
 // The real herdr-backed Runtime (plan §3.1) -- the ONE module all herdr
 // access goes through. Ported from src/runtime/FakeRuntime.ts's
-// filesystem-backed design (real files via src/artifact/publish.ts) and
-// from s0-spike/{herdr-roundtrip,herdr-interrupt}.mjs's proven protocol
-// (nonce/manifest handoff via `pane run` + atomic rename; the full
-// `kill` escalation contract).
+// filesystem-backed design (real files via src/artifact/publish.ts), with
+// nonce/manifest handoff via `pane run` + atomic rename and the full `kill`
+// escalation contract covered by production integration tests.
 //
-// SCOPE, stated honestly (mirrors S0 item 3's own "still open" note for
-// the coordinator): dispatching to a REAL claude/codex agent
+// SCOPE, stated honestly: dispatching to a REAL claude/codex agent
 // (`herdr agent start` + `herdr agent prompt`) is implemented below and
 // IS exercised as far as starting a real agent and confirming it's
 // interactive-ready; sending it a real prompt and observing an actual
@@ -220,16 +218,15 @@ export class HerdrRuntime implements Runtime {
       // A just-split pane needs a moment to settle to an interactive shell
       // prompt before `agent start` will accept it (it refuses with
       // "agent_pane_busy" otherwise) -- poll actual readiness rather than
-      // guessing a fixed delay, the exact discipline S0 already learned
-      // the hard way for pane timing.
+      // guessing a fixed delay; real integration tests cover pane timing.
       await this.waitForShellReady(paneId, 5000);
       // Found empirically: `process-info` reporting the pane as settled
       // is necessary but not always SUFFICIENT -- herdr's own internal
       // agent-lifecycle bookkeeping for a just-split pane can still
       // briefly report "agent_pane_busy" even once the shell itself has
       // genuinely settled. A short bounded retry (not a longer fixed
-      // delay) absorbs that gap the same way S0's ownership-lock retry
-      // absorbed a hot-rollback-journal recovery window: real, measured,
+      // delay) absorbs that gap the same way the ownership-lock retry
+      // absorbs a hot-rollback-journal recovery window: real, measured,
       // narrow, and not a substitute for the real readiness check above.
       let lastErr: unknown;
       let started = false;
@@ -375,7 +372,7 @@ export class HerdrRuntime implements Runtime {
       return { received: true };
     }
 
-    // Plain-pane stand-in path (S0-proven): dispatch through a REAL herdr
+    // Plain-pane stand-in path: dispatch through a REAL Herdr
     // `pane run`, not a synchronous Node-side write -- the whole point is
     // exercising real herdr pane mechanics and real asynchronous timing
     // (the command is submitted to the pane and completes on ITS OWN
@@ -464,9 +461,7 @@ export class HerdrRuntime implements Runtime {
       }
     }
 
-    // 'kill': the full escalation contract, ported directly from
-    // s0-spike/herdr-interrupt.mjs, verified there 26/26 checks across
-    // five review rounds (including the self-comparison-bug fixes) --
+    // 'kill': the full escalation contract, covered by real Herdr tests --
     // Ctrl-C, wait, RE-FETCH the CURRENT foreground pgid (never the
     // pre-Ctrl-C snapshot), abort if it changed between the two
     // independent reads, validate against a strict safe-integer domain,
@@ -514,9 +509,8 @@ export class HerdrRuntime implements Runtime {
       return { tier: 'kill', escalated: false, reason: 'settled after Ctrl-C alone' };
     }
 
-    // Genuinely independent second read, immediately before acting --
-    // see s0-spike/herdr-interrupt.mjs for why a single fetch "validated"
-    // against itself was the exact bug an earlier review round caught.
+    // Genuinely independent second read, immediately before acting. A single
+    // fetch "validated" against itself provides no freshness guarantee.
     const atKillTime = await this.getForegroundInfo(paneId);
     if (atKillTime.settled) {
       return { tier: 'kill', escalated: false, reason: 'settled between the busy check and the kill decision (race avoided)' };

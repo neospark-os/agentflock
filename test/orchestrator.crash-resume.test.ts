@@ -184,7 +184,7 @@ test('crash point 4: crashed after manifest_accepted -- already terminal, recove
   }
 });
 
-test('manifest hash mismatch is rejected, not silently accepted (guards the S0 hash-bug lesson at the engine layer)', async () => {
+test('manifest hash mismatch is rejected, not silently accepted at the engine layer', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'af-hash-'));
   const dbPath = join(dir, 'run.db');
   const runtime = new FakeRuntime(join(dir, "runtime"));

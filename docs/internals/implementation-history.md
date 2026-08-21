@@ -4,7 +4,7 @@ This contributor material is intentionally separate from the first-use README.
 
 AgentFlock was developed in milestone-sized layers:
 
-1. S0 spikes: Herdr round trips, interruption, coordinator validation,
+1. Runtime validation: Herdr round trips, interruption, coordinator validation,
    pause-safe ownership, and crash-recovery races.
 2. Durable engine: SQLite journal, nonce-bound artifacts, idempotent verdict
    consequences, reconciliation, and mechanical clean predicates.
@@ -28,5 +28,6 @@ The load-bearing invariants are:
 - Approvals are append-only, content-bound, auditable, and replay-safe.
 - Auto mode requires benchmark provenance and zero false-clean results.
 
-Historical plans remain in [`plans/`](../../plans/) for contributors tracing a
-specific design decision or migration.
+Historical plans remain in [`plans/`](plans/) for contributors tracing a
+specific design decision or migration. They are archived implementation records,
+not current user documentation.

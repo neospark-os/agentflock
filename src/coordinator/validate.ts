@@ -1,9 +1,8 @@
 import { FailClosed } from './types.js';
 import type { CleanAuditVerdict, RoundVerdict, VerdictContext } from '../journal/Journal.js';
 
-// Ported from s0-spike/coordinator-client.mjs's validateVerdict, verified
-// there against a mock server (15/15 checks, including the negative cases
-// that catch a model asserting the illegal `stage_clean` value). This is
+// Verified against a mock server, including negative cases that catch a
+// model asserting the illegal `stage_clean` value. This is
 // the schema gate every coordinator response -- real provider or mock --
 // must pass before its verdict is trusted.
 const ROUND_DECISIONS = new Set(['continue', 'interrupt', 'escalate']);

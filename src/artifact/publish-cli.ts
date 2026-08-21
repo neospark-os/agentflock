@@ -1,5 +1,5 @@
-// A tiny CLI wrapper around publishTurn, so a real herdr pane (a plain
-// shell stand-in for an agent, per S0's scope -- see HerdrRuntime's class
+// A tiny CLI wrapper around publishTurn, so a real Herdr pane (a plain
+// shell stand-in for an agent -- see HerdrRuntime's class
 // doc) can trigger the SAME real, atomic, hash-correct publish logic
 // production code uses, instead of a hand-rolled shell command
 // reimplementing temp-write-then-rename and hashing in bash. This is what
@@ -21,8 +21,8 @@
 // reasoning -- asking an LLM-driven terminal session to correctly
 // base64-encode arbitrary multi-line content as a shell argument is
 // fragile in a way "write this file, then run this command" is not. The
-// base64-arg form stays for the plain-pane stand-in path (S0-proven,
-// PR2's own crash/restart tests), which composes the whole dispatch as
+// base64-arg form stays for the plain-pane stand-in path used by the real
+// crash/restart tests, which composes the whole dispatch as
 // one self-contained shell command with no separate file-writing step.
 import { readFileSync } from 'node:fs';
 import { publishTurn } from './publish.js';

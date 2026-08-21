@@ -1,6 +1,5 @@
 // Shared setup for tests that talk to a REAL herdr binary -- a dedicated
-// session, isolated from both the user's default session and from
-// s0-spike's own `agentflock-s0-spike` session. All PR2 herdr-integration
+// session, isolated from the user's default session. All Herdr integration
 // tests share this one session (workspaces/panes are still created fresh
 // per test) rather than each spinning up a separate session, since
 // starting a session's server has real (if small) overhead.

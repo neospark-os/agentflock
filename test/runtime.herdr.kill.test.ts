@@ -1,6 +1,5 @@
-// PR2: the full `kill` escalation contract, ported from
-// s0-spike/herdr-interrupt.mjs (verified there 26/26 checks across five
-// review rounds) into HerdrRuntime.interrupt(agentId, 'kill'), exercised
+// The full `kill` escalation contract in
+// HerdrRuntime.interrupt(agentId, 'kill'), exercised
 // against a REAL herdr session -- Ctrl-C delivery, foreground-pgid
 // re-fetching, and the SIGKILL-group fallback for a process that ignores
 // SIGINT.

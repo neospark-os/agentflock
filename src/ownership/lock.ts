@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 
-// Ported from s0-spike/lock.mjs, which validated this design against real
-// pause (SIGSTOP/SIGCONT) and concurrent-crash (kill -9) scenarios --
-// 180/180 clean crash-recovery trials, zero double-acquires in any run.
+// Validated by production tests against real pause (SIGSTOP/SIGCONT) and
+// concurrent-crash (kill -9) scenarios, including retry after transient
+// SQLite hot-journal recovery contention.
 // See plan §3.2 for why this shape (per-group <group_key>.owner.sqlite,
 // held open under BEGIN EXCLUSIVE for the daemon's lifetime) superseded a
 // TTL heartbeat lease (unsafe under pause) and a Unix-socket ownership

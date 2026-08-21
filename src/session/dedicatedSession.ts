@@ -69,8 +69,8 @@ export function assertNotDefaultSession(sessionName: string): void {
 // TUI client -- in a non-interactive environment (no TTY) the client
 // attach fails/panics, but the server it already started is unaffected,
 // so that failure is expected and ignored here. Polls rather than
-// trusting a fixed delay (the same discipline the S0 spike already
-// learned the hard way for pane-readiness checks).
+// trusting a fixed delay; production integration tests exercise this
+// readiness boundary against a real Herdr session.
 export async function ensureDedicatedSession(sessionName: string, timeoutMs = 10_000): Promise<HerdrSessionInfo> {
   assertNotDefaultSession(sessionName);
 

@@ -258,8 +258,8 @@ function assemblePrompt(envelope: string, taskBody: string): string {
 // State is DERIVED from the journal's turns/verdicts/waiting_human/
 // stage_complete/steer_notes tables (Orchestrator holds no separate
 // "current phase" field) -- a second source of truth for the same fact is
-// exactly the kind of thing that drifts and lies, the lesson S0 kept
-// re-learning. That's also what makes resume() possible: everything
+// exactly the kind of thing that drifts and lies. That's also what makes
+// resume() possible: everything
 // needed to keep driving a crashed stage forward is reconstructible from
 // the journal plus live runtime state, not from in-memory fields that die
 // with the process.
@@ -822,8 +822,8 @@ export class Orchestrator {
   // Plan §2: the orchestrator only accepts a turn as complete when it
   // observes the manifest WITH THE EXACT NONCE it issued, and only after
   // independently hashing the actual artifact bytes -- never trusting a
-  // manifest's self-reported content_hash on its own (the S0 hash bug this
-  // guards against).
+  // manifest's self-reported content_hash on its own; the regression suite
+  // proves a mismatched independently-computed hash is rejected.
   async awaitManifest(nonce: Nonce, timeoutMs = 10_000, pollIntervalMs = 20): Promise<AwaitManifestOutcome> {
     const deadline = Date.now() + timeoutMs;
     // eslint-disable-next-line no-constant-condition
