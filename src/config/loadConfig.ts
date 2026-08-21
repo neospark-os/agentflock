@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { type AgentflockConfig, type GroupConfig, type FlockConfig, type AgentKindConfig, type CoordinatorModeConfig, type CadenceConfig, type StructuredOutputConfig, type VerificationCommandConfig } from './types.js';
 import { isBareExecutableName, isEnvironmentVariableName, validateHttpUrl } from './validators.js';
+import { COORDINATOR_PROTOCOLS, inferCoordinatorProtocol, resolveProviderProfile } from '../coordinator/providerProfiles.js';
 
 class ConfigError extends Error {
   constructor(message: string) {
@@ -106,8 +107,14 @@ function parseGroup(raw: unknown, groupName: string, configDir: string): GroupCo
   if (typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000) {
     throw new ConfigError(`groups.${groupName}.coordinator.timeout_ms must be an integer between 1 and 300000`);
   }
+  const provider = requireString(coordinatorRaw.provider, `groups.${groupName}.coordinator.provider`);
+  const profile = resolveProviderProfile(provider);
+  const reasoningSplit = coordinatorRaw.reasoning_split ?? profile?.reasoningSplit ?? false;
+  if (typeof reasoningSplit !== 'boolean') {
+    throw new ConfigError(`groups.${groupName}.coordinator.reasoning_split must be a boolean`);
+  }
   const coordinator = {
-    provider: requireString(coordinatorRaw.provider, `groups.${groupName}.coordinator.provider`),
+    provider,
     baseUrl: requireHttpUrl(coordinatorRaw.base_url, `groups.${groupName}.coordinator.base_url`),
     model: requireString(coordinatorRaw.model, `groups.${groupName}.coordinator.model`),
     ...(coordinatorRaw.api_key_env === undefined
@@ -115,10 +122,16 @@ function parseGroup(raw: unknown, groupName: string, configDir: string): GroupCo
       : { apiKeyEnv: requireString(coordinatorRaw.api_key_env, `groups.${groupName}.coordinator.api_key_env`) }),
     timeoutMs,
     structuredOutput: requireOneOf(
-      coordinatorRaw.structured_output ?? 'json_object',
+      coordinatorRaw.structured_output ?? profile?.structuredOutput ?? 'json_object',
       `groups.${groupName}.coordinator.structured_output`,
       STRUCTURED_OUTPUTS,
     ),
+    protocol: requireOneOf(
+      coordinatorRaw.protocol ?? inferCoordinatorProtocol(provider),
+      `groups.${groupName}.coordinator.protocol`,
+      COORDINATOR_PROTOCOLS,
+    ),
+    reasoningSplit,
     mode: requireOneOf(coordinatorRaw.mode, `groups.${groupName}.coordinator.mode`, MODES),
     rubric: requireString(coordinatorRaw.rubric, `groups.${groupName}.coordinator.rubric`),
   };

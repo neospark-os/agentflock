@@ -1,7 +1,7 @@
 # Configuration reference
 
-Commands below assume `npm install --global agentflock@0.1.0-beta.1`. Without a global
-install, replace `agentflock` with `npx agentflock@0.1.0-beta.1`.
+Commands below assume `npm install --global agentflock@0.1.0-beta.2`. Without a global
+install, replace `agentflock` with `npx agentflock@0.1.0-beta.2`.
 
 AgentFlock reads `.agentflock/config.yaml` from the current directory unless
 `--config <path>` is supplied. Relative paths resolve from the configuration
@@ -29,6 +29,7 @@ groups:
       model: openai/gpt-5.6-luna
       api_key_env: OPENROUTER_API_KEY
       timeout_ms: 60000
+      protocol: openai-chat-completions
       structured_output: json_object
       mode: supervised
       rubric: default
@@ -54,6 +55,11 @@ flocks:
   Omit it for any endpoint that does not require authentication, whether local
   or remote.
 - `structured_output` is `json_object` or `none`.
+- `protocol` is `openai-chat-completions` or `anthropic-messages`. Known
+  provider presets infer it, but generated configurations record it explicitly.
+- `reasoning_split` is a boolean request capability. MiniMax presets enable it
+  so reasoning stays separate from the JSON verdict; custom compatible
+  gateways may opt in explicitly.
 - `mode` starts as `supervised`; `auto` remains benchmark-gated.
 - `cadence` is `milestone`, `round`, or `turn`.
 - Verification commands are argv arrays. Shell strings are rejected.

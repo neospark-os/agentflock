@@ -1,3 +1,5 @@
+import type { CoordinatorProtocol } from '../coordinator/providerProfiles.js';
+
 // Plan §3.7: `.agentflock/config.yaml` in the target repo, plus a
 // per-group stage manifest file. These types are the VALIDATED shape --
 // see loadConfig.ts/loadStageManifest.ts, which are the only places
@@ -62,6 +64,8 @@ export interface GroupConfig {
     apiKeyEnv?: string;
     timeoutMs?: number;
     structuredOutput?: StructuredOutputConfig;
+    protocol: CoordinatorProtocol;
+    reasoningSplit: boolean;
     mode: CoordinatorModeConfig;
     rubric: string;
   };

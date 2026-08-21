@@ -19,6 +19,8 @@ function group(repo: string): GroupConfig {
     agents: { builder: { kind: 'claude' }, reviewer: { kind: 'codex' } },
     coordinator: {
       provider: 'openrouter',
+      protocol: 'openai-chat-completions',
+      reasoningSplit: false,
       baseUrl: 'http://127.0.0.1/unused',
       model: 'test',
       apiKeyEnv: 'UNUSED',

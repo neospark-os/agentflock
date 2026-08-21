@@ -66,7 +66,7 @@ function makeGroupConfig(repoRoot: string, overrides: Partial<GroupConfig> = {})
     allowDirty: false,
     stageManifestPath: '(unused -- stageManifest passed directly to GroupSupervisor)',
     agents: { builder: { kind: 'claude' }, reviewer: { kind: 'claude' } },
-    coordinator: { provider: 'openrouter', baseUrl: 'http://unused.invalid', model: 'test-model', apiKeyEnv: 'UNUSED', mode: 'supervised', rubric: 'default' },
+    coordinator: { provider: 'openrouter', baseUrl: 'http://unused.invalid', model: 'test-model', apiKeyEnv: 'UNUSED', protocol: 'openai-chat-completions', reasoningSplit: false, mode: 'supervised', rubric: 'default' },
     control: { cadence: 'milestone' },
     loop: { maxRounds: 3, verificationCommands: [] },
     ...overrides,

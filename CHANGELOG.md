@@ -6,6 +6,17 @@ configuration with documented migration guidance.
 
 ## Unreleased
 
+## 0.1.0-beta.2 — 2026-08-22
+
+- Add capability-aware presets for OpenRouter, OpenAI, Anthropic, Gemini,
+  DeepSeek, MiniMax, xAI, Mistral, Groq, Together, Ollama, and LM Studio.
+- Add a native Anthropic Messages transport while retaining arbitrary
+  OpenAI-compatible gateways through an explicit protocol setting.
+- Separate MiniMax reasoning from coordinator verdict JSON, normalize common
+  response shapes, and keep malformed or prose-wrapped verdicts fail-closed.
+- Centralize provider construction so runtime execution and live diagnostics
+  use the same protocol, headers, and request capabilities.
+
 ## 0.1.0-beta.1 — 2026-08-21
 
 - Add guided `agentflock init`, configuration validation, version/help, shell

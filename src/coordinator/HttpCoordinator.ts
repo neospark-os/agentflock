@@ -2,6 +2,7 @@ import { validateVerdict } from './validate.js';
 import { FailClosed, type Coordinator } from './types.js';
 import type { CleanAuditVerdict, RoundVerdict } from '../journal/Journal.js';
 import { redactSecrets, enforceMaxDiffSize, DEFAULT_EGRESS_POLICY, type EgressPolicy } from '../security/egress.js';
+import type { CoordinatorProtocol } from './providerProfiles.js';
 
 export interface HttpCoordinatorOptions {
   baseUrl: string;
@@ -9,10 +10,12 @@ export interface HttpCoordinatorOptions {
   model: string;
   timeoutMs?: number;
   structuredOutput?: 'json_object' | 'none';
+  protocol?: CoordinatorProtocol;
   // MiniMax reasoning models otherwise prepend <think>...</think> to
   // message.content, which makes an otherwise valid JSON verdict impossible
   // to parse. The OpenAI-compatible API can return reasoning separately.
   reasoningSplit?: boolean;
+  extraHeaders?: Readonly<Record<string, string>>;
   // Plan §3.3: "egress policy applies to every remote transport, no
   // exceptions." HttpCoordinator's call() is the ONE place a prompt
   // (built from repo diffs and captured verification output, via
@@ -24,14 +27,19 @@ export interface HttpCoordinatorOptions {
   egressPolicy?: EgressPolicy;
 }
 
-// Provider-agnostic client speaking the OpenAI-compatible chat-completions
-// shape (works against
-// OpenAI and OpenRouter directly; DeepSeek/MiniMax documented as "should
-// work, unverified" per plan §3.4 until contract-tested). One retry on
-// invalid JSON, then fail closed; timeout and provider errors fail closed
-// immediately with no retry.
+// Provider-agnostic client for OpenAI-compatible Chat Completions and native
+// Anthropic Messages. Provider profiles select only documented protocol
+// capabilities; this class still validates every response identically. One
+// retry on invalid JSON, then fail closed; timeout and provider errors fail
+// closed immediately with no retry.
 export class HttpCoordinator implements Coordinator {
-  constructor(private opts: HttpCoordinatorOptions) {}
+  constructor(private opts: HttpCoordinatorOptions) {
+    for (const name of Object.keys(opts.extraHeaders ?? {})) {
+      if (['authorization', 'content-type', 'x-api-key', 'anthropic-version'].includes(name.toLowerCase())) {
+        throw new Error(`HttpCoordinator: extraHeaders cannot override security-sensitive header "${name}"`);
+      }
+    }
+  }
 
   async round(prompt: string): Promise<RoundVerdict> {
     return this.call('round', prompt) as Promise<RoundVerdict>;
@@ -42,7 +50,17 @@ export class HttpCoordinator implements Coordinator {
   }
 
   private async call(context: 'round' | 'clean_audit', rawPrompt: string): Promise<RoundVerdict | CleanAuditVerdict> {
-    const { baseUrl, apiKey, model, timeoutMs = 60_000, structuredOutput = 'json_object', reasoningSplit = false, egressPolicy = DEFAULT_EGRESS_POLICY } = this.opts;
+    const {
+      baseUrl,
+      apiKey,
+      model,
+      timeoutMs = 60_000,
+      structuredOutput = 'json_object',
+      protocol = 'openai-chat-completions',
+      reasoningSplit = false,
+      extraHeaders = {},
+      egressPolicy = DEFAULT_EGRESS_POLICY,
+    } = this.opts;
     // Every remote transport, no exceptions (plan §3.3) -- secret-pattern
     // redaction and the max-size cap run on the FULL prompt right before
     // it's sent, not just on a diff sub-field, since composeCoordinatorPrompt
@@ -60,15 +78,22 @@ export class HttpCoordinator implements Coordinator {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const headers: Record<string, string> = { 'content-type': 'application/json' };
-          if (apiKey) headers.authorization = `Bearer ${apiKey}`;
-          const body: Record<string, unknown> = {
-            model,
-            messages: [{ role: 'user', content: prompt }],
-          };
-          if (structuredOutput === 'json_object') body.response_format = { type: 'json_object' };
-          if (reasoningSplit) body.reasoning_split = true;
-          res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
+          let endpoint: string;
+          let body: Record<string, unknown>;
+          if (protocol === 'anthropic-messages') {
+            if (apiKey) headers['x-api-key'] = apiKey;
+            headers['anthropic-version'] = '2023-06-01';
+            endpoint = `${baseUrl.replace(/\/$/, '')}/messages`;
+            body = { model, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] };
+          } else {
+            if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+            endpoint = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
+            body = { model, messages: [{ role: 'user', content: prompt }] };
+            if (structuredOutput === 'json_object') body.response_format = { type: 'json_object' };
+            if (reasoningSplit) body.reasoning_split = true;
+          }
+          res = await fetch(endpoint, {
             method: 'POST',
             headers,
             body: JSON.stringify(body),
@@ -89,10 +114,12 @@ export class HttpCoordinator implements Coordinator {
       }
 
       const body = await res.json().catch(() => null);
-      const content = (body as any)?.choices?.[0]?.message?.content;
+      const content = protocol === 'anthropic-messages'
+        ? extractAnthropicText(body)
+        : extractOpenAiCompatibleText(body);
       let parsed: unknown;
       try {
-        parsed = JSON.parse(content);
+        parsed = parseStrictJsonText(content);
       } catch {
         lastMalformed = content;
         continue; // retry once
@@ -110,4 +137,40 @@ export class HttpCoordinator implements Coordinator {
     }
     throw new FailClosed('malformed', `exhausted retries; last response: ${String(lastMalformed)}`);
   }
+}
+
+function extractTextParts(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return undefined;
+  const parts = value
+    .map((part) => {
+      if (!part || typeof part !== 'object') return undefined;
+      const record = part as Record<string, unknown>;
+      return typeof record.text === 'string' && (record.type === 'text' || record.type === 'output_text' || record.type === undefined)
+        ? record.text
+        : undefined;
+    })
+    .filter((part): part is string => part !== undefined);
+  return parts.length > 0 ? parts.join('') : undefined;
+}
+
+function extractOpenAiCompatibleText(body: unknown): string | undefined {
+  const record = body as { choices?: Array<{ message?: { content?: unknown }; text?: unknown }> } | null;
+  const choice = record?.choices?.[0];
+  return extractTextParts(choice?.message?.content) ?? extractTextParts(choice?.text);
+}
+
+function extractAnthropicText(body: unknown): string | undefined {
+  const record = body as { content?: unknown } | null;
+  return extractTextParts(record?.content);
+}
+
+// Accept plain JSON and one common compatibility-layer representation: a
+// single JSON Markdown fence with whitespace outside it. Never scan for an
+// arbitrary JSON substring; prose or hidden reasoning around a verdict must
+// continue to fail closed.
+function parseStrictJsonText(content: string | undefined): unknown {
+  if (typeof content !== 'string') throw new SyntaxError('provider response has no text content');
+  const fenced = /^\s*```(?:json)?\s*\n?([\s\S]*?)\n?```\s*$/i.exec(content);
+  return JSON.parse(fenced ? fenced[1]! : content);
 }

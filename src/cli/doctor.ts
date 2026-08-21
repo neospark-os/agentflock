@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import type { AgentflockConfig, GroupConfig } from '../config/types.js';
 import { isBareExecutableName } from '../config/validators.js';
 import { assertCleanOrAllowed, DirtyTreeError } from '../security/dirtyTreeGuard.js';
-import { HttpCoordinator } from '../coordinator/HttpCoordinator.js';
+import { createHttpCoordinator } from '../coordinator/createHttpCoordinator.js';
+import { resolveProviderProfile } from '../coordinator/providerProfiles.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -143,6 +144,17 @@ function checkApiKeyEnv(envVar: string): DoctorCheck {
   };
 }
 
+function checkCoordinatorCompatibility(groupName: string, group: GroupConfig): DoctorCheck {
+  const profile = resolveProviderProfile(group.coordinator.provider);
+  const source = profile ? `${profile.displayName} capability profile` : 'custom provider contract';
+  return {
+    label: `group "${groupName}": coordinator protocol`,
+    ok: true,
+    detail: `${group.coordinator.protocol}; ${source}; structured_output=${group.coordinator.structuredOutput ?? 'json_object'}; reasoning_split=${group.coordinator.reasoningSplit}`,
+    severity: 'soft',
+  };
+}
+
 async function checkCoordinatorConnection(groupName: string, group: GroupConfig): Promise<DoctorCheck> {
   const apiKey = group.coordinator.apiKeyEnv ? process.env[group.coordinator.apiKeyEnv] : undefined;
   if (group.coordinator.apiKeyEnv && !apiKey) {
@@ -154,14 +166,7 @@ async function checkCoordinatorConnection(groupName: string, group: GroupConfig)
     };
   }
   try {
-    const coordinator = new HttpCoordinator({
-      baseUrl: group.coordinator.baseUrl,
-      ...(apiKey ? { apiKey } : {}),
-      model: group.coordinator.model,
-      timeoutMs: group.coordinator.timeoutMs ?? 60_000,
-      structuredOutput: group.coordinator.structuredOutput ?? 'json_object',
-      reasoningSplit: group.coordinator.provider === 'minimax',
-    });
+    const coordinator = createHttpCoordinator(group.coordinator, apiKey);
     await coordinator.round(
       'Connectivity check. Return only this JSON object: {"context":"round","decision":"continue","reasons":["connection ok"],"rubric_scores":{"connectivity":1}}',
     );
@@ -207,6 +212,7 @@ export async function runDoctor(config: AgentflockConfig, options: { checkProvid
   const seenIntegrationKinds = new Set<string>();
   for (const [groupName, group] of Object.entries(config.groups)) {
     checks.push(await checkGroupDirtyTree(groupName, group.repo, group.allowDirty));
+    checks.push(checkCoordinatorCompatibility(groupName, group));
     if (group.coordinator.apiKeyEnv) checks.push(checkApiKeyEnv(group.coordinator.apiKeyEnv));
     for (const agent of [group.agents.builder, group.agents.reviewer]) {
       const kind = agent.kind;
