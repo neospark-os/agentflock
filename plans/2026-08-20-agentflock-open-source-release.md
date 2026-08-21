@@ -10,8 +10,8 @@ release procedure rather than relying on this flag alone.
 
 ## 1. Public-repository preparation
 
-1. Publish at `https://github.com/neospark-os/agentflock` under the active
-   `neospark-os` organization. Keep the root `herdr-plugin.toml` valid and add the
+1. Publish at `https://github.com/neospark-sol/agentflock` under the active
+   `neospark-sol` organization. Keep the root `herdr-plugin.toml` valid and add the
    GitHub topic `herdr-plugin` so the marketplace can discover it automatically.
 2. Confirm the npm name and reserve `agentflock` under the intended npm owner.
 3. Add the final repository, homepage, bugs, funding (if any), author, and keywords
@@ -47,7 +47,7 @@ The repository/plugin release gate requires:
 - both actions derive the target from Herdr's structured workspace context and
   use argv-array spawning only;
 - the control action opens a Herdr tab and never launches an external browser;
-- a clean public clone installs with `herdr plugin install neospark-os/agentflock`.
+- a clean public clone installs with `herdr plugin install neospark-sol/agentflock`.
 
 The later npm artifact must contain only runtime code and public documentation:
 
@@ -149,9 +149,10 @@ run a group, approve a milestone, recover, and stop. It must also document:
 - whether copyright remains “NeoSpark Solutions” or changes before v0.1.0;
 - the exact supported macOS/Linux versions for the first public release.
 
-## Public beta decision — 2026-08-22
+## Public beta publication record
 
-The owner explicitly authorized publishing a legitimate public prerelease to
-secure the unscoped package name before stable-release dogfooding completes.
-Publish `0.1.0-beta.0` under the `beta` dist-tag only; do not create `latest`.
-All remaining gates in this document still apply before stable promotion.
+The owner authorized the public prerelease on 2026-08-22 in Australia/Sydney,
+and `0.1.0-beta.0` was published to npm to secure the unscoped package name
+before stable-release dogfooding completes. The registry timestamp is
+2026-08-21 UTC, which is the date used in `CHANGELOG.md`. All remaining gates in
+this document still apply before stable promotion.

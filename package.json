@@ -6,11 +6,11 @@
   "author": "NeoSpark Solutions",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/neospark-os/agentflock.git"
+    "url": "git+https://github.com/neospark-sol/agentflock.git"
   },
-  "homepage": "https://github.com/neospark-os/agentflock#readme",
+  "homepage": "https://github.com/neospark-sol/agentflock#readme",
   "bugs": {
-    "url": "https://github.com/neospark-os/agentflock/issues"
+    "url": "https://github.com/neospark-sol/agentflock/issues"
   },
   "keywords": [
     "ai-agents",
@@ -29,8 +29,10 @@
     "dist/src",
     "bin",
     "examples",
+    "docs/*.md",
     "herdr-plugin.toml",
     "CONTRIBUTING.md",
+    "CHANGELOG.md",
     "SECURITY.md"
   ],
   "exports": {
@@ -54,7 +56,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build",
     "verify:package": "node scripts/verify-package.mjs",
-    "release:check": "npm run typecheck && npm test && npm audit --omit=dev --audit-level=high && npm run verify:package",
+    "verify:onboarding": "node scripts/verify-onboarding.mjs",
+    "release:check": "npm run typecheck && npm test && npm audit --omit=dev --audit-level=high && npm run verify:package && npm run verify:onboarding",
     "prepublishOnly": "npm run release:check"
   },
   "devDependencies": {

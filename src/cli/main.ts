@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { loadConfig } from '../config/loadConfig.js';
@@ -18,13 +18,65 @@ import { FlockSupervisor } from '../flock/FlockSupervisor.js';
 import { SocketChildGroupControl } from '../flock/SocketChildGroupControl.js';
 import { FlockStateReader } from '../flock/FlockStateReader.js';
 import { shouldOpenDesktopBrowser } from './browserPolicy.js';
+import { runInit } from './init.js';
 
 const DEFAULT_CONFIG_RELATIVE_PATH = '.agentflock/config.yaml';
+const PACKAGE_VERSION = (JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
+const HELP = [
+  'AgentFlock — durable pair programming for AI coding CLIs',
+  '',
+  'Quick start:',
+  '  agentflock init                         create a safe starter configuration',
+  '  export OPENROUTER_API_KEY=...           keep credentials out of YAML',
+  '  agentflock doctor                       verify prerequisites',
+  '  agentflock up                           start groups and print the web URL',
+  '  agentflock run default                  start the first milestone',
+  '',
+  'Commands:',
+  '  init                interactively configure this repository (--yes for defaults)',
+  '  config validate     parse and validate configuration and stage manifests',
+  '  doctor              check Node, Herdr, repositories, agent CLIs, and API keys',
+  '  completion <shell>  print bash, zsh, or fish shell completion',
+  '  up                  start/reconnect all group supervisors and the web UI',
+  '  run <group>         start one group run',
+  '  flock <flock>       launch one parent run across configured groups',
+  '  flock-status <name> show aggregate and per-child flock state',
+  '  stop <group>        stop a group supervisor (runs remain durable)',
+  '  abort <group> <run> durably abort one run',
+  '  status <group>      show live group status',
+  '  attach <group>      attach to the dedicated Herdr session',
+  '  logs <group> <run>  show the durable decision and lifecycle audit trail',
+  '',
+  'Global options:',
+  '  --config <path>     config path (default .agentflock/config.yaml)',
+  '  --help, -h          show help',
+  '  --version, -V       show version',
+  '',
+  'Run `agentflock <command> --help` for command examples.',
+  'Docs: https://github.com/neospark-sol/agentflock#readme',
+].join('\n');
+
+const COMMAND_HELP: Record<string, string> = {
+  init: 'agentflock init [--directory path] [--builder claude] [--reviewer codex] [--provider openrouter] [--model id] [--base-url URL] [--api-key-env NAME|none] [--structured-output json_object|none] [--group default] [--yes] [--force true]',
+  config: 'agentflock config validate [--config .agentflock/config.yaml]',
+  doctor: 'agentflock doctor [--config path] [--json true] [--check-provider true  # sends a tiny paid/local request]',
+  completion: 'agentflock completion <bash|zsh|fish>',
+  up: 'agentflock up [--config path] [--port 0] [--open true]',
+  run: 'agentflock run <group> [--config path] [--run-id id] [--port 0] [--open true]',
+  flock: 'agentflock flock <flock> [--run-id id] [--config path]',
+  'flock-status': 'agentflock flock-status <flock> [runId] [--config path]',
+  stop: 'agentflock stop <group> [--config path]',
+  abort: 'agentflock abort <group> <runId> [--reason text] [--config path]',
+  status: 'agentflock status <group> [--config path]',
+  attach: 'agentflock attach <group> [--config path]',
+  logs: 'agentflock logs <group> <runId> [--config path]',
+};
 
 function resolveConfigPath(explicit: string | undefined): string {
   const path = resolve(explicit ?? DEFAULT_CONFIG_RELATIVE_PATH);
   if (!existsSync(path)) {
-    throw new Error(`no config file found at ${path} -- pass --config <path>, or create ${DEFAULT_CONFIG_RELATIVE_PATH} in the target repo (see plan §3.7)`);
+    throw new Error(`no config file found at ${path} -- run \`agentflock init\`, or pass --config <path>`);
   }
   return path;
 }
@@ -59,14 +111,52 @@ function requireGroup(config: AgentflockConfig, name: string): GroupConfig {
 async function cmdDoctor(flags: Record<string, string>): Promise<void> {
   const configPath = resolveConfigPath(flags.config);
   const config = loadConfig(configPath);
-  const checks = await runDoctor(config);
-  const ok = printDoctorReport(checks);
-  if (!ok) {
-    console.error('\ndoctor found hard failures above -- fix them before `agentflock up` or `agentflock run`.');
-    process.exitCode = 1;
+  const checks = await runDoctor(config, { checkProviders: flags['check-provider'] === 'true' });
+  const ok = checks.every((c) => c.ok || c.severity !== 'hard');
+  if (flags.json === 'true') {
+    console.log(JSON.stringify({ ok, checks }, null, 2));
   } else {
+    printDoctorReport(checks);
+  }
+  if (!ok) {
+    if (flags.json !== 'true') console.error('\ndoctor found hard failures above -- fix them before `agentflock up` or `agentflock run`.');
+    process.exitCode = 1;
+  } else if (flags.json !== 'true') {
     console.log('\nall hard checks passed.');
   }
+}
+
+function cmdCompletion(positional: string[]): void {
+  const shell = positional[0];
+  const commands = 'init config doctor completion up run flock flock-status stop abort status attach logs';
+  if (shell === 'bash') {
+    console.log(`complete -W "${commands}" agentflock`);
+    return;
+  }
+  if (shell === 'zsh') {
+    console.log(`#compdef agentflock\n_arguments '1:command:(${commands})'`);
+    return;
+  }
+  if (shell === 'fish') {
+    console.log(commands.split(' ').map((command) => `complete -c agentflock -f -a ${command}`).join('\n'));
+    return;
+  }
+  throw new Error('usage: agentflock completion <bash|zsh|fish>');
+}
+
+async function cmdInit(flags: Record<string, string>): Promise<void> {
+  const result = await runInit(flags);
+  console.log(`Created:\n  ${result.configPath}\n  ${result.stagesPath}`);
+  if (result.apiKeyEnv) console.log(`\nNext: export ${result.apiKeyEnv}=...`);
+  console.log('Then run: agentflock doctor && agentflock up');
+}
+
+async function cmdConfig(positional: string[], flags: Record<string, string>): Promise<void> {
+  if (positional[0] !== 'validate') throw new Error('usage: agentflock config validate [--config path]');
+  const configPath = resolveConfigPath(flags.config);
+  const config = loadConfig(configPath);
+  for (const group of Object.values(config.groups)) loadStageManifest(group.stageManifestPath);
+  console.log(`valid: ${configPath} (${Object.keys(config.groups).length} group(s), ${Object.keys(config.flocks).length} flock(s))`);
 }
 
 async function openInBrowser(url: string): Promise<void> {
@@ -96,10 +186,18 @@ async function openInBrowser(url: string): Promise<void> {
 const UNSAFE_TEST_ONLY_FLAG = 'unsafe-test-only-force-stand-in';
 
 function buildSupervisor(configPath: string, groupName: string, group: GroupConfig, flags: Record<string, string>): GroupSupervisor {
-  const apiKey = process.env[group.coordinator.apiKeyEnv];
-  if (!apiKey) throw new Error(`$${group.coordinator.apiKeyEnv} is not set -- export it before running (see \`agentflock doctor\`)`);
+  const apiKey = group.coordinator.apiKeyEnv ? process.env[group.coordinator.apiKeyEnv] : undefined;
+  if (group.coordinator.apiKeyEnv && !apiKey) {
+    throw new Error(`$${group.coordinator.apiKeyEnv} is not set -- export it before running (see \`agentflock doctor\`)`);
+  }
   const stageManifest = loadStageManifest(group.stageManifestPath);
-  const coordinator = new HttpCoordinator({ baseUrl: group.coordinator.baseUrl, apiKey, model: group.coordinator.model });
+  const coordinator = new HttpCoordinator({
+    baseUrl: group.coordinator.baseUrl,
+    ...(apiKey ? { apiKey } : {}),
+    model: group.coordinator.model,
+    timeoutMs: group.coordinator.timeoutMs ?? 60_000,
+    structuredOutput: group.coordinator.structuredOutput ?? 'json_object',
+  });
   const groupKey = computeGroupKey(configPath, groupName);
   const forceStandIn = flags[UNSAFE_TEST_ONLY_FLAG] === 'true';
   return new GroupSupervisor({
@@ -389,9 +487,27 @@ async function cmdLogs(positional: string[], flags: Record<string, string>): Pro
 async function main(): Promise<void> {
   const [, , command, ...rest] = process.argv;
   const { positional, flags } = parseFlags(rest);
+  if (command === '--version' || command === '-V' || command === 'version') {
+    console.log(PACKAGE_VERSION);
+    return;
+  }
+  if (command === '--help' || command === '-h' || command === 'help' || !command) {
+    console.log(positional[0] && COMMAND_HELP[positional[0]] ? COMMAND_HELP[positional[0]] : HELP);
+    return;
+  }
+  if (flags.help === 'true' || flags.h === 'true') {
+    console.log(COMMAND_HELP[command] ?? HELP);
+    return;
+  }
   switch (command) {
+    case 'init':
+      return cmdInit(flags);
+    case 'config':
+      return cmdConfig(positional, flags);
     case 'doctor':
       return cmdDoctor(flags);
+    case 'completion':
+      return cmdCompletion(positional);
     case 'up':
       return cmdUp(flags);
     case 'run':
@@ -411,25 +527,8 @@ async function main(): Promise<void> {
     case 'logs':
       return cmdLogs(positional, flags);
     default:
-      console.log(
-        [
-          'agentflock <command>',
-          '',
-          '  doctor              check prerequisites (herdr, Node version, per-group repo/CLI/API-key state)',
-          '  up                  start (or reconnect to) every configured group\'s persistent supervisor + the web UI',
-          '  run <group>         start (or remotely kick off, if already running elsewhere) a real run for one group',
-          '  flock <flock>       launch one durable parent run across all configured child groups',
-          '  flock-status <name> show aggregate and per-child durable flock state',
-          '  stop <group>        stop a running group\'s daemon',
-          '  abort <group> <run> durably abort one run without stopping the group',
-          '  status <group>      print a running group\'s daemon status',
-          '  attach <group>      attach interactively to the group\'s dedicated herdr session',
-          '  logs <group> <run>  print the durable audit trail for one run',
-          '',
-          'All commands accept --config <path> (default: .agentflock/config.yaml in the current directory).',
-          'The web URL is printed by default; pass --open true to explicitly open it in your desktop browser.',
-        ].join('\n')
-      );
+      console.error(`unknown command: ${command}\n\n${HELP}`);
+      process.exitCode = 1;
   }
 }
 

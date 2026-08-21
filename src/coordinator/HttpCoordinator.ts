@@ -5,9 +5,10 @@ import { redactSecrets, enforceMaxDiffSize, DEFAULT_EGRESS_POLICY, type EgressPo
 
 export interface HttpCoordinatorOptions {
   baseUrl: string;
-  apiKey: string;
+  apiKey?: string;
   model: string;
   timeoutMs?: number;
+  structuredOutput?: 'json_object' | 'none';
   // Plan §3.3: "egress policy applies to every remote transport, no
   // exceptions." HttpCoordinator's call() is the ONE place a prompt
   // (built from repo diffs and captured verification output, via
@@ -37,7 +38,7 @@ export class HttpCoordinator implements Coordinator {
   }
 
   private async call(context: 'round' | 'clean_audit', rawPrompt: string): Promise<RoundVerdict | CleanAuditVerdict> {
-    const { baseUrl, apiKey, model, timeoutMs = 5000, egressPolicy = DEFAULT_EGRESS_POLICY } = this.opts;
+    const { baseUrl, apiKey, model, timeoutMs = 60_000, structuredOutput = 'json_object', egressPolicy = DEFAULT_EGRESS_POLICY } = this.opts;
     // Every remote transport, no exceptions (plan §3.3) -- secret-pattern
     // redaction and the max-size cap run on the FULL prompt right before
     // it's sent, not just on a diff sub-field, since composeCoordinatorPrompt
@@ -55,14 +56,17 @@ export class HttpCoordinator implements Coordinator {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          res = await fetch(`${baseUrl}/chat/completions`, {
+          const headers: Record<string, string> = { 'content-type': 'application/json' };
+          if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+          const body: Record<string, unknown> = {
+            model,
+            messages: [{ role: 'user', content: prompt }],
+          };
+          if (structuredOutput === 'json_object') body.response_format = { type: 'json_object' };
+          res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({
-              model,
-              messages: [{ role: 'user', content: prompt }],
-              response_format: { type: 'json_object' },
-            }),
+            headers,
+            body: JSON.stringify(body),
             signal: controller.signal,
           });
         } finally {

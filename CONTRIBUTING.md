@@ -10,7 +10,7 @@ Requirements:
 
 - Node.js 22.13 or newer;
 - `herdr` on `PATH` for runtime integration tests;
-- `claude` and/or `codex` on `PATH` for the corresponding real-agent tests.
+- the coding-agent CLIs used by the integration tests you run locally.
 
 ```bash
 npm install
@@ -40,7 +40,7 @@ Before opening a pull request:
 ```bash
 npm run typecheck
 npm test
-npm pack --dry-run
+npm run release:check
 ```
 
 ## Design constraints

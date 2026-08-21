@@ -1,7 +1,8 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { load } from 'js-yaml';
-import type { AgentflockConfig, GroupConfig, FlockConfig, AgentKindConfig, CoordinatorProvider, CoordinatorModeConfig, CadenceConfig, VerificationCommandConfig } from './types.js';
+import { type AgentflockConfig, type GroupConfig, type FlockConfig, type AgentKindConfig, type CoordinatorModeConfig, type CadenceConfig, type StructuredOutputConfig, type VerificationCommandConfig } from './types.js';
+import { isBareExecutableName, isEnvironmentVariableName, validateHttpUrl } from './validators.js';
 
 class ConfigError extends Error {
   constructor(message: string) {
@@ -10,10 +11,9 @@ class ConfigError extends Error {
   }
 }
 
-const AGENT_KINDS: readonly AgentKindConfig[] = ['claude', 'codex'];
-const PROVIDERS: readonly CoordinatorProvider[] = ['openrouter', 'openai', 'deepseek', 'minimax'];
 const MODES: readonly CoordinatorModeConfig[] = ['shadow', 'supervised', 'auto'];
 const CADENCES: readonly CadenceConfig[] = ['milestone', 'round', 'turn'];
+const STRUCTURED_OUTPUTS: readonly StructuredOutputConfig[] = ['json_object', 'none'];
 
 function isString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0;
@@ -22,6 +22,26 @@ function isString(v: unknown): v is string {
 function requireString(v: unknown, field: string): string {
   if (!isString(v)) throw new ConfigError(`"${field}" must be a non-empty string`);
   return v;
+}
+
+function requireHttpUrl(v: unknown, field: string): string {
+  const value = requireString(v, field);
+  const validation = validateHttpUrl(value);
+  if (!validation.ok && validation.reason === 'absolute') {
+    throw new ConfigError(`"${field}" must be a valid absolute URL`);
+  }
+  if (!validation.ok) {
+    throw new ConfigError(`"${field}" must use http or https`);
+  }
+  return value;
+}
+
+function requireAgentKind(v: unknown, field: string): AgentKindConfig {
+  const value = requireString(v, field);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(value)) {
+    throw new ConfigError(`"${field}" must be a lowercase Herdr agent kind (letters, digits, and hyphens)`);
+  }
+  return value;
 }
 
 function requireOneOf<T extends string>(v: unknown, field: string, allowed: readonly T[]): T {
@@ -72,19 +92,39 @@ function parseGroup(raw: unknown, groupName: string, configDir: string): GroupCo
   const parseAgent = (role: 'builder' | 'reviewer') => {
     const a = agents[role] as Record<string, unknown> | undefined;
     if (!a || typeof a !== 'object') throw new ConfigError(`groups.${groupName}.agents.${role} must be an object`);
-    return { kind: requireOneOf(a.kind, `groups.${groupName}.agents.${role}.kind`, AGENT_KINDS) };
+    const commandField = `groups.${groupName}.agents.${role}.command`;
+    const command = a.command === undefined ? undefined : requireString(a.command, commandField);
+    if (command && !isBareExecutableName(command)) {
+      throw new ConfigError(`"${commandField}" must be a bare executable name resolved through PATH (no path separators)`);
+    }
+    return { kind: requireAgentKind(a.kind, `groups.${groupName}.agents.${role}.kind`), ...(command ? { command } : {}) };
   };
 
   const coordinatorRaw = g.coordinator as Record<string, unknown> | undefined;
   if (!coordinatorRaw || typeof coordinatorRaw !== 'object') throw new ConfigError(`groups.${groupName}.coordinator must be an object`);
+  const timeoutMs = coordinatorRaw.timeout_ms === undefined ? 60_000 : coordinatorRaw.timeout_ms;
+  if (typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000) {
+    throw new ConfigError(`groups.${groupName}.coordinator.timeout_ms must be an integer between 1 and 300000`);
+  }
   const coordinator = {
-    provider: requireOneOf(coordinatorRaw.provider, `groups.${groupName}.coordinator.provider`, PROVIDERS),
-    baseUrl: requireString(coordinatorRaw.base_url, `groups.${groupName}.coordinator.base_url`),
+    provider: requireString(coordinatorRaw.provider, `groups.${groupName}.coordinator.provider`),
+    baseUrl: requireHttpUrl(coordinatorRaw.base_url, `groups.${groupName}.coordinator.base_url`),
     model: requireString(coordinatorRaw.model, `groups.${groupName}.coordinator.model`),
-    apiKeyEnv: requireString(coordinatorRaw.api_key_env, `groups.${groupName}.coordinator.api_key_env`),
+    ...(coordinatorRaw.api_key_env === undefined
+      ? {}
+      : { apiKeyEnv: requireString(coordinatorRaw.api_key_env, `groups.${groupName}.coordinator.api_key_env`) }),
+    timeoutMs,
+    structuredOutput: requireOneOf(
+      coordinatorRaw.structured_output ?? 'json_object',
+      `groups.${groupName}.coordinator.structured_output`,
+      STRUCTURED_OUTPUTS,
+    ),
     mode: requireOneOf(coordinatorRaw.mode, `groups.${groupName}.coordinator.mode`, MODES),
     rubric: requireString(coordinatorRaw.rubric, `groups.${groupName}.coordinator.rubric`),
   };
+  if (coordinator.apiKeyEnv && !isEnvironmentVariableName(coordinator.apiKeyEnv)) {
+    throw new ConfigError(`groups.${groupName}.coordinator.api_key_env must be a valid environment-variable name`);
+  }
 
   const controlRaw = (g.control as Record<string, unknown> | undefined) ?? { cadence: 'milestone' };
   const control = { cadence: requireOneOf(controlRaw.cadence ?? 'milestone', `groups.${groupName}.control.cadence`, CADENCES) };
