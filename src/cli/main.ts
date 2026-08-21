@@ -197,6 +197,7 @@ function buildSupervisor(configPath: string, groupName: string, group: GroupConf
     model: group.coordinator.model,
     timeoutMs: group.coordinator.timeoutMs ?? 60_000,
     structuredOutput: group.coordinator.structuredOutput ?? 'json_object',
+    reasoningSplit: group.coordinator.provider === 'minimax',
   });
   const groupKey = computeGroupKey(configPath, groupName);
   const forceStandIn = flags[UNSAFE_TEST_ONLY_FLAG] === 'true';

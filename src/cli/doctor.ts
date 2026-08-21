@@ -160,6 +160,7 @@ async function checkCoordinatorConnection(groupName: string, group: GroupConfig)
       model: group.coordinator.model,
       timeoutMs: group.coordinator.timeoutMs ?? 60_000,
       structuredOutput: group.coordinator.structuredOutput ?? 'json_object',
+      reasoningSplit: group.coordinator.provider === 'minimax',
     });
     await coordinator.round(
       'Connectivity check. Return only this JSON object: {"context":"round","decision":"continue","reasons":["connection ok"],"rubric_scores":{"connectivity":1}}',

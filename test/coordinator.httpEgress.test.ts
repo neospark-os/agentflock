@@ -71,6 +71,22 @@ test('HttpCoordinator: unauthenticated local endpoints omit Authorization and ca
   }
 });
 
+test('HttpCoordinator: reasoning_split is sent only when explicitly enabled', async () => {
+  const { server, url, getLastBody } = await startMockProvider();
+  try {
+    const coordinator = new HttpCoordinator({
+      baseUrl: url,
+      apiKey: 'test-key',
+      model: 'MiniMax-M3',
+      reasoningSplit: true,
+    });
+    await coordinator.round('Return a valid verdict.');
+    assert.equal(getLastBody().reasoning_split, true);
+  } finally {
+    server.close();
+  }
+});
+
 test('HttpCoordinator: an oversized prompt is capped before being sent, with an explicit note of what was omitted', async () => {
   const { server, url, getLastBody } = await startMockProvider();
   try {

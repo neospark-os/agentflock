@@ -9,6 +9,10 @@ export interface HttpCoordinatorOptions {
   model: string;
   timeoutMs?: number;
   structuredOutput?: 'json_object' | 'none';
+  // MiniMax reasoning models otherwise prepend <think>...</think> to
+  // message.content, which makes an otherwise valid JSON verdict impossible
+  // to parse. The OpenAI-compatible API can return reasoning separately.
+  reasoningSplit?: boolean;
   // Plan §3.3: "egress policy applies to every remote transport, no
   // exceptions." HttpCoordinator's call() is the ONE place a prompt
   // (built from repo diffs and captured verification output, via
@@ -38,7 +42,7 @@ export class HttpCoordinator implements Coordinator {
   }
 
   private async call(context: 'round' | 'clean_audit', rawPrompt: string): Promise<RoundVerdict | CleanAuditVerdict> {
-    const { baseUrl, apiKey, model, timeoutMs = 60_000, structuredOutput = 'json_object', egressPolicy = DEFAULT_EGRESS_POLICY } = this.opts;
+    const { baseUrl, apiKey, model, timeoutMs = 60_000, structuredOutput = 'json_object', reasoningSplit = false, egressPolicy = DEFAULT_EGRESS_POLICY } = this.opts;
     // Every remote transport, no exceptions (plan §3.3) -- secret-pattern
     // redaction and the max-size cap run on the FULL prompt right before
     // it's sent, not just on a diff sub-field, since composeCoordinatorPrompt
@@ -63,6 +67,7 @@ export class HttpCoordinator implements Coordinator {
             messages: [{ role: 'user', content: prompt }],
           };
           if (structuredOutput === 'json_object') body.response_format = { type: 'json_object' };
+          if (reasoningSplit) body.reasoning_split = true;
           res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
             method: 'POST',
             headers,
